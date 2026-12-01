@@ -3,13 +3,14 @@ import type { Action, ChoiceOpt } from '../../content/types';
 import { SCRIPTS } from '../../content/chapter1/scripts';
 import { EVIDENCE } from '../../content/evidence';
 import { SPEAKER_NAMES } from '../../content/characters';
+import { Progress } from '../state/Story';
 import { State, check } from '../state/GameState';
 import { Settings } from '../state/Settings';
 import { Audio } from '../audio/AudioSystem';
 import { C, tint, readable } from '../art/palette';
 import { PORTRAIT_FRAMES } from '../art/portraits';
-import { txt, panelImg, charDelay } from '../ui/Ui';
-import { wrap, measure } from '../art/fonts';
+import { txt, panelImg, charDelay, type UText } from '../ui/Ui';
+import { VSTYLE, wrap, measure } from '../art/fonts';
 
 class JumpSignal { constructor(public to: string) {} }
 class EndSignal {}
@@ -30,9 +31,9 @@ export class DialogueScene extends Phaser.Scene {
   box!: Phaser.GameObjects.Container;
   portrait!: Phaser.GameObjects.Sprite;
   portraitFrame!: Phaser.GameObjects.Image;
-  nameText!: Phaser.GameObjects.BitmapText;
+  nameText!: UText;
   nameTab!: Phaser.GameObjects.Image;
-  lines: Phaser.GameObjects.BitmapText[] = [];
+  lines: UText[] = [];
   nextIcon!: Phaser.GameObjects.Image;
   iconImg!: Phaser.GameObjects.Image;
   staticFx!: Phaser.GameObjects.TileSprite;
@@ -147,6 +148,8 @@ export class DialogueScene extends Phaser.Scene {
       case 'cg': this.host.events.emit('script:cg', a.key); return;
       case 'hide': this.host.events.emit('script:hide', a.id); return;
       case 'save': this.host.events.emit('script:save'); return;
+      case 'chapter': return this.chapterCard(a.n, a.title, a.sub);
+      case 'lesson': return this.lesson(a.id, a.title, a.text, !!a.mistake);
     }
   }
 
@@ -167,14 +170,14 @@ export class DialogueScene extends Phaser.Scene {
     const text = this.interpolate(raw);
     this.box.setVisible(true);
     this.setSpeaker(who, emo);
-    // 0 = small pixel font, 1 = medium (bold 8px face, default), 2 = large (2x)
+    // 0 = small, 1 = medium (default), 2 = large — all in the readable vector face
     const size = Settings.data.textSize;
-    const scale = size === 2 ? 2 : 1;
-    const font = size === 1 ? 'head' : 'body';
+    const scale = 1;
+    const font = ['body', 'md', 'lg'][size] ?? 'md';
     const tx = this.portraitFrame.visible ? 74 : 14, ty = BOX_Y + 6;
-    const maxW = Math.floor((376 - (tx - 4) - 14) / scale);
-    const lineH = size === 1 ? 13 : 11 * scale;
-    const maxLines = Math.floor((BOX_H - 10) / lineH);
+    const maxW = Math.floor(376 - (tx - 4) - 14);
+    const lineH = VSTYLE[font].line;
+    const maxLines = Math.floor((BOX_H - 8) / lineH);
     const all = wrap(text, maxW, font);
     this.font = font;
     const color = who === 'think' ? C.teal4 : who === 'tape' || who === 'radio' ? C.beige2 : C.beige3;
@@ -212,7 +215,7 @@ export class DialogueScene extends Phaser.Scene {
   }
 
   setSpeaker(who: string, emo?: string) {
-    const portraitKey = who === 'think' ? 'reed' : who;
+    const portraitKey = who === 'think' ? (State.s.story === 'conv' ? 'mike' : 'reed') : who;
     const hasPortrait = !!PORTRAIT_FRAMES[portraitKey];
     this.speakerKey = hasPortrait ? portraitKey : '';
     this.emo = emo && hasPortrait && PORTRAIT_FRAMES[portraitKey][emo] !== undefined ? emo : 'neutral';
@@ -229,7 +232,7 @@ export class DialogueScene extends Phaser.Scene {
       this.portrait.clearTint();
     }
     this.staticFx.setVisible(who === 'voice' || who === 'tape' || who === 'radio');
-    const name = who === 'think' ? 'РИД, ПРО СЕБЯ' : SPEAKER_NAMES[who] ?? '';
+    const name = who === 'think' ? (State.s.story === 'conv' ? 'МАЙКЛ, ПРО СЕБЯ' : 'РИД, ПРО СЕБЯ') : SPEAKER_NAMES[who] ?? '';
     this.nameText.setText(name);
     this.nameTab.setVisible(!!name); this.nameText.setVisible(!!name);
     this.nameTab.setDisplaySize(Math.max(40, measure(name) + 14), 12);
@@ -280,38 +283,45 @@ export class DialogueScene extends Phaser.Scene {
     this.lines.forEach((l) => l.destroy()); this.lines = [];
     this.nextIcon.setVisible(false);
     if (prompt) this.lines.push(txt(this, 74, BOX_Y + 6, prompt, C.grey2).setDepth(11));
+    this.nameTab.setVisible(false); this.nameText.setVisible(false);
     const rowH = 11;
     const startY = BOX_Y + (prompt ? 18 : 6);
-    const maxRows = Math.floor((BOX_H - (prompt ? 20 : 8)) / rowH);
-    // If too many options for the box, grow upward with a separate panel.
-    const extra = Math.max(0, visible.length - maxRows);
+    // Long options wrap onto several lines; each option gets its own height.
+    const tagW = (o: ChoiceOpt) => (o.tag && TAG_LABEL[o.tag] ? measure('[' + TAG_LABEL[o.tag] + ']') + 4 : 0);
+    const wrapped = visible.map((o) => wrap(o.text, 288 - tagW(o)));
+    const heights = wrapped.map((w) => w.length * rowH);
+    const total = heights.reduce((a, b) => a + b, 0);
+    const room = BOX_H - (prompt ? 20 : 8);
     let baseY = startY;
-    if (extra > 0) {
-      const ph = visible.length * rowH + 10;
+    if (total > room) {
+      const ph = total + 10;
       const pimg = panelImg(this, 70, BOX_Y - ph - 4, 306, ph, C.amber);
       this.choiceObjs.push(pimg);
       baseY = BOX_Y - ph + 1;
     }
+    const tops: number[] = [];
+    heights.reduce((y, h) => { tops.push(y); return y + h; }, baseY);
     return new Promise<void>((resolve) => {
       let idx = 0;
-      const rows: Phaser.GameObjects.BitmapText[] = [];
-      const tags: Phaser.GameObjects.BitmapText[] = [];
+      const rows: UText[][] = [];
+      const tags: UText[] = [];
       const caret = this.add.image(0, 0, 'ui_caret').setOrigin(0, 0).setDepth(12);
       this.choiceObjs.push(caret);
       visible.forEach((o, i) => {
-        const y = baseY + i * rowH;
+        const y = tops[i];
         let x = 84;
         if (o.tag && TAG_LABEL[o.tag]) {
           const tg = txt(this, x, y, '[' + TAG_LABEL[o.tag] + ']', TAG_COLOR[o.tag]).setDepth(12);
           tags.push(tg); this.choiceObjs.push(tg);
           x += tg.width + 4;
         }
-        const t = txt(this, x, y, o.text, C.beige1).setDepth(12);
-        const hit = this.add.rectangle(80, y - 1, 296, rowH, 0, 0).setOrigin(0, 0).setDepth(12).setInteractive();
+        const ts = wrapped[i].map((l, k) => txt(this, x, y + k * rowH, l, C.beige1).setDepth(12));
+        const hit = this.add.rectangle(80, y - 1, 296, heights[i], 0, 0).setOrigin(0, 0).setDepth(12).setInteractive();
         hit.on('pointerover', () => sel(i));
         hit.on('pointerdown', () => { sel(i); pick(); });
-        rows.push(t); this.choiceObjs.push(t, hit);
+        rows.push(ts); this.choiceObjs.push(...ts, hit);
       });
+      (window as any).__choice = { texts: visible.map((o) => o.text), pick: (i: number) => { sel(i); pick(); } };
       let bar: Phaser.GameObjects.Rectangle | null = null;
       let timer: Phaser.Time.TimerEvent | null = null;
       if (timeout) {
@@ -323,8 +333,8 @@ export class DialogueScene extends Phaser.Scene {
       const sel = (i: number) => {
         if (i !== idx) Audio.sfx('tick');
         idx = i;
-        rows.forEach((r, k) => r.setTint(tint(readable(k === idx ? C.amber3 : C.beige1))));
-        caret.setPosition(76, baseY + idx * rowH);
+        rows.forEach((r, k) => r.forEach((l) => l.setTint(tint(readable(k === idx ? C.amber3 : C.beige1)))));
+        caret.setPosition(76, tops[idx]);
       };
       const keyh = (e: KeyboardEvent) => {
         if (e.code === 'ArrowDown' || e.code === 'KeyS') sel((idx + 1) % rows.length);
@@ -337,6 +347,7 @@ export class DialogueScene extends Phaser.Scene {
       let finished = false;
       const done = async (o: ChoiceOpt | null) => {
         if (finished) return; finished = true;
+        (window as any).__choice = null;
         timer?.remove();
         this.input.keyboard!.off('keydown', keyh);
         Audio.sfx(o ? 'select' : 'deny');
@@ -373,6 +384,59 @@ export class DialogueScene extends Phaser.Scene {
     Audio.sfx('drone_hit');
     await new Promise<void>((r) => this.time.delayedCall(900, () => { this.advance = r; }));
     this.tweens.add({ targets: [veil, t, s].filter(Boolean), alpha: 0, duration: 300, onComplete: () => { veil.destroy(); t.destroy(); s?.destroy(); } });
+  }
+
+  // ------------------------------------------------------------ chapters
+  async chapterCard(n: number, title: string, sub?: string) {
+    State.s.chapter = n;
+    Progress.reach(State.s.story, n, State.s);
+    this.box.setVisible(false);
+    const veil = this.add.rectangle(0, 0, 384, 216, 0x05060c, 0).setOrigin(0, 0).setDepth(40);
+    const a = txt(this, 0, 82, `ГЛАВА ${n}`, C.burg2, 'head').setDepth(41).setAlpha(0);
+    a.setX(Math.round(192 - a.width / 2));
+    const line = this.add.rectangle(192 - 70, 96, 140, 1, tint(C.burg)).setOrigin(0, 0).setDepth(41).setAlpha(0);
+    const b = txt(this, 0, 102, title.toUpperCase(), C.amber3, 'lgB').setDepth(41).setAlpha(0);
+    b.setX(Math.round(192 - b.width / 2));
+    const c = sub ? txt(this, 0, 124, sub, C.beige2, 'body').setDepth(41).setAlpha(0) : null;
+    if (c) c.setX(Math.round(192 - c.width / 2));
+    const hint = txt(this, 0, 196, 'ENTER — дальше', C.grey2, 'sm').setDepth(41).setAlpha(0);
+    hint.setX(Math.round(192 - hint.width / 2));
+    Audio.sfx('drone_hit');
+    this.tweens.add({ targets: veil, fillAlpha: 1, duration: 500 });
+    this.tweens.add({ targets: [a, line], alpha: 1, duration: 900, delay: 400 });
+    this.tweens.add({ targets: [b, c].filter(Boolean), alpha: 1, duration: 900, delay: 1000 });
+    this.tweens.add({ targets: hint, alpha: 1, duration: 600, delay: 1800 });
+    await new Promise<void>((r) => this.time.delayedCall(1500, () => { this.advance = r; }));
+    this.tweens.add({ targets: [veil, a, line, b, c, hint].filter(Boolean), alpha: 0, duration: 450, onComplete: () => [veil, a, line, b, c, hint].forEach((o) => o?.destroy()) });
+    this.host.events.emit('script:save');
+    await new Promise((r) => this.time.delayedCall(350, r));
+  }
+
+  /** «Заметка исследователя»: a short explanation card. Mistakes are counted for the ending. */
+  async lesson(id: string, title: string, text: string, mistake: boolean) {
+    if (mistake) State.setFlag('mistakes', (Number(State.flag('mistakes')) || 0) + 1);
+    const seen = (String(State.flag('lessons') || '')).split(',').filter(Boolean);
+    if (!seen.includes(id)) { seen.push(id); State.setFlag('lessons', seen.join(',')); }
+    this.box.setVisible(false);
+    const W = 300, x = 42;
+    const font = Settings.data.textSize === 2 ? 'md' : 'body';
+    const lines = wrap(text, W - 24, font);
+    const lh = VSTYLE[font].line;
+    const H = 44 + lines.length * lh + 14;
+    const y = Math.max(8, Math.round(100 - H / 2));
+    const veil = this.add.rectangle(0, 0, 384, 216, 0x05060c, 0).setOrigin(0, 0).setDepth(40);
+    const c = this.add.container(0, 0).setDepth(41).setAlpha(0);
+    const accent = mistake ? C.red : C.teal3;
+    c.add(panelImg(this, x, y, W, H, accent));
+    c.add(txt(this, x + 12, y + 8, mistake ? 'ОШИБКА ИССЛЕДОВАНИЯ' : 'ЗАМЕТКА ИССЛЕДОВАТЕЛЯ', mistake ? C.red2 : C.teal4, 'sm'));
+    c.add(txt(this, x + 12, y + 20, title, C.amber3, 'mdB'));
+    lines.forEach((l, i) => c.add(txt(this, x + 12, y + 38 + i * lh, l, C.beige3, font)));
+    c.add(txt(this, x + W - 70, y + H - 12, 'ENTER — понятно', C.grey2, 'sm'));
+    Audio.sfx(mistake ? 'deny' : 'note');
+    this.tweens.add({ targets: veil, fillAlpha: 0.7, duration: 250 });
+    this.tweens.add({ targets: c, alpha: 1, duration: 250 });
+    await new Promise<void>((r) => this.time.delayedCall(500, () => { this.advance = r; }));
+    this.tweens.add({ targets: [veil, c], alpha: 0, duration: 200, onComplete: () => { veil.destroy(); c.destroy(); } });
   }
 
   // ------------------------------------------------------------------ toasts

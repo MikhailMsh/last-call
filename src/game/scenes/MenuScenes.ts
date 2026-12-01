@@ -1,5 +1,6 @@
+import { STORIES } from '../state/Story';
 import Phaser from 'phaser';
-import { Menu, txt, panelImg } from '../ui/Ui';
+import { Menu, txt, panelImg, type UText } from '../ui/Ui';
 import { C, tint, readable } from '../art/palette';
 import { Audio } from '../audio/AudioSystem';
 import { Settings } from '../state/Settings';
@@ -8,7 +9,7 @@ import { LOCATIONS } from '../../content/chapter1/locations';
 import { wrap } from '../art/fonts';
 import { go } from '../systems/Flow';
 
-function overlayBase(scene: Phaser.Scene, w: number, h: number, title: string, accent: string = C.amber) {
+export function overlayBase(scene: Phaser.Scene, w: number, h: number, title: string, accent: string = C.amber) {
   scene.add.rectangle(0, 0, 384, 216, tint(C.ink), 0.78).setOrigin(0, 0);
   const x = Math.round(192 - w / 2), y = Math.round(108 - h / 2);
   panelImg(scene, x, y, w, h, accent);
@@ -59,20 +60,21 @@ export class PauseScene extends Phaser.Scene {
     confirmBox(this, 'Выйти в главное меню? Прогресс сохранён автоматически.', (ok) => {
       if (!ok) { this.menu.setActive(true); return; }
       State.save('auto');
-      this.scene.stop(this.from);
-      this.scene.stop('dialogue');
-      this.scene.start('title', {});
+      for (const k of GAMEPLAY_SCENES) if (k !== this.scene.key && (this.scene.isActive(k) || this.scene.isPaused(k))) this.scene.stop(k);
+      this.scene.start(STORIES[State.s.story ?? 'call'].titleScene, {});
     });
   }
 }
 
+export const GAMEPLAY_SCENES = ['location', 'interrogation', 'board', 'evidence', 'pause', 'dialogue', 'travel', 'settings', 'saveload', 'funnel', 'usability', 'ending', 'convending', 'intro'];
+
 export function confirmBox(scene: Phaser.Scene, text: string, cb: (ok: boolean) => void) {
   const c = scene.add.container(0, 0).setDepth(100);
   const lines = wrap(text, 200);
-  const h = 34 + lines.length * 10;
+  const h = 34 + lines.length * 11;
   c.add(scene.add.rectangle(0, 0, 384, 216, tint(C.ink), 0.6).setOrigin(0, 0));
   c.add(panelImg(scene, 82, 108 - h / 2, 220, h, C.red2));
-  lines.forEach((l, i) => c.add(txt(scene, 92, 108 - h / 2 + 8 + i * 10, l, C.beige3)));
+  lines.forEach((l, i) => c.add(txt(scene, 92, 108 - h / 2 + 8 + i * 11, l, C.beige3)));
   let done = false;
   const m = new Menu(scene, 120, 108 + h / 2 - 16, [
     { label: 'Да', action: () => finish(true) },
@@ -96,18 +98,19 @@ export function confirmBox(scene: Phaser.Scene, text: string, cb: (ok: boolean) 
 export class SettingsScene extends Phaser.Scene {
   from = '';
   rows: { label: string; get: () => string; change: (d: number) => void }[] = [];
-  texts: Phaser.GameObjects.BitmapText[] = [];
-  vals: Phaser.GameObjects.BitmapText[] = [];
+  texts: UText[] = [];
+  vals: UText[] = [];
   sel = 0;
   caret!: Phaser.GameObjects.Image;
   constructor() { super('settings'); }
   create(data: { from: string }) {
     this.from = data.from; this.sel = 0; this.texts = []; this.vals = [];
-    const { x, y } = overlayBase(this, 260, 183, 'НАСТРОЙКИ');
-    const bar = (v: number) => Array.from({ length: 10 }, (_, i) => (i < v ? '|' : '.')).join('');
+    const { x, y } = overlayBase(this, 260, 198, 'НАСТРОЙКИ');
+    const bar = (v: number) => Array.from({ length: 10 }, (_, i) => (i < v ? '|' : '·')).join('');
     const S = Settings.data;
     const speed = ['Медленно', 'Обычно', 'Быстро', 'Мгновенно'];
     this.rows = [
+      { label: 'Общая громкость', get: () => bar(S.master), change: (d) => { S.master = Phaser.Math.Clamp(S.master + d, 0, 10); } },
       { label: 'Музыка', get: () => bar(S.music), change: (d) => { S.music = Phaser.Math.Clamp(S.music + d, 0, 10); } },
       { label: 'Звуки', get: () => bar(S.sfx), change: (d) => { S.sfx = Phaser.Math.Clamp(S.sfx + d, 0, 10); Audio.sfx('select'); } },
       { label: 'Без звука', get: () => (S.mute ? 'Вкл.' : 'Выкл.'), change: () => { S.mute = !S.mute; } },
@@ -121,13 +124,25 @@ export class SettingsScene extends Phaser.Scene {
     this.rows.forEach((r, i) => {
       const ty = y + 28 + i * 15;
       const t = txt(this, x + 24, ty, r.label, C.beige1);
-      const v = txt(this, x + 150, ty, r.get(), C.amber2);
-      t.setInteractive(new Phaser.Geom.Rectangle(-10, -3, 230, 14), Phaser.Geom.Rectangle.Contains);
+      const v = txt(this, x + 152, ty, r.get(), C.amber2);
+      t.setInteractive(new Phaser.Geom.Rectangle(-10, -3, 130, 14), Phaser.Geom.Rectangle.Contains);
       t.on('pointerover', () => this.select(i));
-      t.on('pointerdown', (p: Phaser.Input.Pointer) => { this.select(i); if (i === this.rows.length - 1) this.close(); else this.change(p.x > x + 200 ? -1 : 1); });
+      t.on('pointerdown', () => { this.select(i); if (i === this.rows.length - 1) this.close(); else this.change(1); });
+      if (i < this.rows.length - 1) {
+        // explicit «−» / «+» buttons so values can go both ways with the mouse
+        const mk = (bx: number, label: string, d: number) => {
+          const b = txt(this, bx, ty, label, C.amber3, 'bodyB');
+          b.setInteractive(new Phaser.Geom.Rectangle(-4, -2, 14, 14), Phaser.Geom.Rectangle.Contains);
+          b.on('pointerover', () => { this.select(i); b.setTint(tint(C.white)); });
+          b.on('pointerout', () => b.setTint(tint(C.amber3)));
+          b.on('pointerdown', () => { this.select(i); this.change(d); });
+        };
+        mk(x + 140, '−', -1);
+        mk(x + 236, '+', 1);
+      }
       this.texts.push(t); this.vals.push(v);
     });
-    txt(this, x + 24, y + 167, 'СТРЕЛКИ изменить   ESC назад', C.grey1);
+    txt(this, x + 24, y + 182, 'Стрелки влево-вправо или кнопки − и + меняют значение. ESC — назад', C.grey1, 'sm');
     this.caret = this.add.image(0, 0, 'ui_caret').setOrigin(0, 0);
     this.select(0, true);
     this.input.keyboard!.on('keydown', (e: KeyboardEvent) => {
@@ -187,7 +202,7 @@ export class SaveLoadScene extends Phaser.Scene {
     } else {
       if (!State.load(sl)) { Audio.sfx('deny'); return; }
       // stop every gameplay scene, then enter the saved location
-      for (const k of ['location', 'interrogation', 'board', 'evidence', 'pause', 'dialogue', 'title', 'travel', 'settings']) {
+      for (const k of [...GAMEPLAY_SCENES, 'title', 'convtitle', 'storyselect', 'chapters']) {
         if (k !== this.scene.key && (this.scene.isActive(k) || this.scene.isPaused(k))) this.scene.stop(k);
       }
       this.scene.start('location', { id: State.s.location, resumed: true });
@@ -203,8 +218,8 @@ export class AboutScene extends Phaser.Scene {
     this.from = data.from;
     const { x, y } = overlayBase(this, 320, 190, 'ОБ ИГРЕ');
     const lines = [
-      'LAST CALL — ПОСЛЕДНИЙ ЗВОНОК. Глава 1.',
-      'Детективная история, нуар, Сан-Меридиан, 1996 год.',
+      'LAST CALL. Две независимые детективные истории.',
+      '«Последний звонок» — нуар, 1996. «Дело о потерянной конверсии» — банк, 2011.',
       '',
       'УПРАВЛЕНИЕ',
       'Мышь: осмотреть, взять, поговорить. Стрелки/Tab: выбор объекта.',
@@ -212,8 +227,8 @@ export class AboutScene extends Phaser.Scene {
       'I: улики и досье. B: доска расследования.',
       '',
       'Вся графика нарисована пиксель за пикселем в коде игры.',
-      'Музыка и звуки синтезируются в реальном времени.',
-      'Шрифты: Tiny5 и Press Start 2P (SIL Open Font License).',
+      'Музыка: джаз и дождь от автора проекта, синтез WebAudio.',
+      'Шрифты: PT Sans, Tiny5, Press Start 2P (SIL Open Font License).',
       'Персонажи и события вымышлены.',
     ];
     lines.forEach((l, i) => txt(this, x + 14, y + 26 + i * 11, l, l === l.toUpperCase() && l ? C.amber2 : C.beige2));

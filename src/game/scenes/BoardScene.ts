@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { EVIDENCE, BOARD_TAGS } from '../../content/evidence';
-import { DEDUCTIONS } from '../../content/chapter1/board';
+import { storyDeductions, boardPeople, check } from '../../content/registry';
 import { State } from '../state/GameState';
 import { Audio } from '../audio/AudioSystem';
 import { C, tint } from '../art/palette';
@@ -36,7 +36,7 @@ export class BoardScene extends Phaser.Scene {
     Audio.music('board');
     this.add.image(0, 0, 'cork').setOrigin(0, 0);
     this.add.rectangle(0, 0, 384, 14, tint(C.ink)).setOrigin(0, 0);
-    txt(this, 4, 3, 'ДОСКА РАССЛЕДОВАНИЯ — ДЕЛО Т. ВЭЙЛА', C.amber3);
+    txt(this, 4, 3, State.s.story === 'conv' ? 'ДОСКА РАССЛЕДОВАНИЯ — ДЕЛО О ПОТЕРЯННОЙ КОНВЕРСИИ' : 'ДОСКА РАССЛЕДОВАНИЯ — ДЕЛО Т. ВЭЙЛА', C.amber3);
     txt(this, 296, 3, 'ESC назад', C.grey2);
     this.strings = this.add.graphics().setDepth(5);
     this.buildCards();
@@ -87,9 +87,11 @@ export class BoardScene extends Phaser.Scene {
       ['voice', 'ГОЛОС', 'Голос в трубке. Говорит как Вэйл. Звонит в 03:17.'],
     ];
     txt(this, 290, 126, 'ФИГУРАНТЫ', C.amber2).setDepth(7);
+    const custom = boardPeople();
+    if (custom) { people.length = 0; custom.forEach((p) => people.push([p.id, p.name, p.note])); }
     people.forEach(([id, name, note], i) => {
       const x = 288 + (i % 3) * 31, y = 137 + Math.floor(i / 3) * 16;
-      const known = id === 'voice' ? !!State.flag('call_done') : id === 'brice' ? !!State.flag('chief_intro') : id === 'frank' ? !!State.flag('brice_done') : id === 'evelyn' ? State.has('photo_evelyn') || !!State.flag('street_intro') : State.has('death_report');
+      const known = custom ? check(custom[i].known) : id === 'voice' ? !!State.flag('call_done') : id === 'brice' ? !!State.flag('chief_intro') : id === 'frank' ? !!State.flag('brice_done') : id === 'evelyn' ? State.has('photo_evelyn') || !!State.flag('street_intro') : State.has('death_report');
       const card = this.add.rectangle(x, y, 29, 13, tint(known ? C.beige3 : C.beige1)).setOrigin(0, 0).setDepth(7).setStrokeStyle(1, tint(C.beige0));
       this.add.image(x + 12, y - 2, 'pin_gold').setOrigin(0, 0).setDepth(8);
       txt(this, x + 2, y + 3, known ? name : '???', known ? C.burg0 : C.grey1).setDepth(8).setScale(1);
@@ -113,7 +115,7 @@ export class BoardScene extends Phaser.Scene {
 
   drawStrings(extra?: [string, string]) {
     const g = this.strings; g.clear();
-    for (const d of DEDUCTIONS) {
+    for (const d of storyDeductions()) {
       if (!State.s.deductions.includes(d.id)) continue;
       const pair = (State.flag('link_' + d.id) as string)?.split('|') as [string, string] | undefined;
       const p = pair ?? d.pairs.find(([a, b]) => State.has(a) && State.has(b));
@@ -139,15 +141,15 @@ export class BoardScene extends Phaser.Scene {
 
   drawDeductions() {
     const L = this.dedList; L.removeAll(true);
-    const done = DEDUCTIONS.filter((d) => State.s.deductions.includes(d.id));
-    L.add(txt(this, 292, 22, `ВЫВОДЫ ${done.length}/${DEDUCTIONS.length}`, C.amber3));
+    const done = storyDeductions().filter((d) => State.s.deductions.includes(d.id));
+    L.add(txt(this, 292, 22, `ВЫВОДЫ ${done.length}/${storyDeductions().length}`, C.amber3));
     let y = 36;
     for (const d of done) {
       for (const l of wrap(d.title, 82).slice(0, 2)) { L.add(txt(this, 292, y, l, d.key ? C.red2 : C.beige3)); y += 10; }
       y += 3;
       if (y > 108) break;
     }
-    const keyDone = DEDUCTIONS.filter((d) => d.key).every((d) => State.s.deductions.includes(d.id));
+    const keyDone = storyDeductions().filter((d) => d.key).every((d) => State.s.deductions.includes(d.id));
     if (!keyDone) L.add(txt(this, 292, 110, 'Ключевой: не найден', C.grey2));
   }
 
@@ -188,7 +190,7 @@ export class BoardScene extends Phaser.Scene {
     if (this.first === id) { this.first = null; Audio.sfx('back'); this.highlight(); this.showInfo(); return; }
     const a = this.first, b = id;
     this.first = null;
-    const d = DEDUCTIONS.find((x) => x.pairs.some(([p, q]) => (p === a && q === b) || (p === b && q === a)));
+    const d = storyDeductions().find((x) => x.pairs.some(([p, q]) => (p === a && q === b) || (p === b && q === a)));
     this.drawStrings([a, b]);
     if (d && State.s.deductions.includes(d.id)) {
       Audio.sfx('link');

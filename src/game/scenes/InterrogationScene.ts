@@ -4,7 +4,7 @@ import type { Action, InterrogationDef, Statement } from '../../content/types';
 import { State, check } from '../state/GameState';
 import { Audio } from '../audio/AudioSystem';
 import { C, tint, readable } from '../art/palette';
-import { txt, panelImg } from '../ui/Ui';
+import { txt, panelImg, type UText } from '../ui/Ui';
 import { wrap } from '../art/fonts';
 import { runScript } from './DialogueScene';
 import { go, fadeIn } from '../systems/Flow';
@@ -22,6 +22,7 @@ const VERBS = [
   { id: 'accuse', label: 'Обвинить', color: C.red2 },
   { id: 'leave', label: 'Закончить допрос', color: C.grey2 },
 ] as const;
+const CONV_LABELS: Record<string, string> = { present: 'Показать улику', accuse: 'Сделать вывод', leave: 'Закончить разговор' };
 
 /**
  * Interrogation as a state machine over statements:
@@ -34,7 +35,7 @@ export class InterrogationScene extends Phaser.Scene {
   emo = 'neutral';
   talking = false;
   stRows: Phaser.GameObjects.GameObject[] = [];
-  verbRows: Phaser.GameObjects.BitmapText[] = [];
+  verbRows: UText[] = [];
   verbCaret!: Phaser.GameObjects.Image;
   stCaret!: Phaser.GameObjects.Image;
   patienceBlocks: Phaser.GameObjects.Rectangle[] = [];
@@ -43,7 +44,7 @@ export class InterrogationScene extends Phaser.Scene {
   focusCol: 'verbs' | 'statements' = 'verbs';
   mode: Mode = 'busy';
   ui!: Phaser.GameObjects.Container;
-  detail!: Phaser.GameObjects.BitmapText;
+  detail!: UText;
   queue: Action[][] = [];
   afterScript: (() => void) | null = null;
 
@@ -57,6 +58,7 @@ export class InterrogationScene extends Phaser.Scene {
     this.def = INTERROGATIONS[data.id];
     this.mode = 'busy';
     this.selStatement = 0; this.selVerb = 0; this.focusCol = 'verbs';
+    this.verbRows = []; this.stRows = [];
     fadeIn(this, 600);
     Audio.music('tension');
     // background: the location, darkened
@@ -72,21 +74,22 @@ export class InterrogationScene extends Phaser.Scene {
     this.scheduleBlink();
     // header
     this.add.rectangle(0, 0, 384, 12, tint(C.ink)).setOrigin(0, 0);
-    txt(this, 4, 2, 'ДОПРОС: ' + this.def.name.toUpperCase(), C.amber3);
+    const conv = State.s.story === 'conv';
+    txt(this, 4, 2, (conv ? 'РАЗГОВОР: ' : 'ДОПРОС: ') + this.def.name.toUpperCase(), C.amber3);
     txt(this, 250, 2, 'ТЕРПЕНИЕ', C.grey2);
     for (let i = 0; i < this.def.patience; i++) {
       this.patienceBlocks.push(this.add.rectangle(296 + i * 9, 3, 7, 6, tint(C.red2)).setOrigin(0, 0));
     }
     // statements panel
     panelImg(this, 128, 14, 252, 134, C.amber);
-    txt(this, 136, 19, 'ПОКАЗАНИЯ', C.amber2);
+    txt(this, 136, 19, conv ? 'УТВЕРЖДЕНИЯ' : 'ПОКАЗАНИЯ', C.amber2);
     this.detail = txt(this, 136, 108, '', C.beige2).setDepth(2);
     this.stCaret = this.add.image(0, 0, 'ui_caret').setOrigin(0, 0).setVisible(false);
     // verbs panel
     panelImg(this, 4, 150, 376, 62, C.amber);
     VERBS.forEach((v, i) => {
       const x = 22 + (i % 3) * 122, y = 160 + Math.floor(i / 3) * 16;
-      const t = txt(this, x, y, v.label, C.beige1);
+      const t = txt(this, x, y, (State.s.story === 'conv' && CONV_LABELS[v.id]) || v.label, C.beige1);
       t.setInteractive(new Phaser.Geom.Rectangle(-10, -3, 120, 14), Phaser.Geom.Rectangle.Contains);
       t.on('pointerover', () => { if (this.mode === 'menu') { this.focusCol = 'verbs'; this.selectVerb(i); } });
       t.on('pointerdown', () => { if (this.mode === 'menu') { this.selectVerb(i); this.doVerb(); } });
@@ -94,7 +97,7 @@ export class InterrogationScene extends Phaser.Scene {
     });
     this.verbCaret = this.add.image(0, 0, 'ui_caret').setOrigin(0, 0);
     this.add.existing(this.verbCaret);
-    txt(this, 22, 196, 'СТРЕЛКИ выбор   ENTER действие   TAB показания / действия', C.grey1);
+    txt(this, 22, 196, 'СТРЕЛКИ выбор   ENTER действие   TAB показания / действия', C.grey2).setDepth(5);
 
     this.input.keyboard!.on('keydown', (e: KeyboardEvent) => this.onKey(e));
     this.events.on('script:done', () => this.onScriptDone());
@@ -150,7 +153,7 @@ export class InterrogationScene extends Phaser.Scene {
       const y = 32 + i * 13;
       const exposed = this.prog.exposed.includes(s.id);
       const pressed = this.prog.pressed.includes(s.id);
-      const mark = exposed ? 'ЛОЖЬ' : pressed ? 'УТОЧН.' : '';
+      const mark = exposed ? (State.s.story === 'conv' ? 'НЕВЕРНО' : 'ЛОЖЬ') : pressed ? 'УТОЧН.' : '';
       const t = txt(this, 146, y, s.note, exposed ? C.grey2 : i === this.selStatement && this.focusCol === 'statements' ? C.amber3 : C.beige2);
       t.setInteractive(new Phaser.Geom.Rectangle(-10, -2, 230, 12), Phaser.Geom.Rectangle.Contains);
       t.on('pointerdown', () => { if (this.mode === 'menu') { this.selStatement = i; this.focusCol = 'statements'; Audio.sfx('tick'); this.refresh(); } });
@@ -285,7 +288,7 @@ export class InterrogationScene extends Phaser.Scene {
         const topics = this.def.topics.filter((t) => check(t.if) && !State.flag(`st_${this.def.id}_${t.do.find((a) => a.t === 'flag') ? (t.do.find((a) => a.t === 'flag') as any).k.split('_').pop() : t.id}`));
         if (!topics.length) { this.play([{ t: 'say', who: 'think', emo: 'think', text: 'Вопросы кончились. Пора работать с ответами.' }]); return; }
         this.play([{ t: 'choice', options: [
-          ...topics.map((t) => ({ text: t.text, tag: 'ask' as const, do: [{ t: 'say' as const, who: 'reed', emo: 'neutral', text: t.text }, ...t.do] })),
+          ...topics.map((t) => ({ text: t.text, tag: 'ask' as const, do: [{ t: 'say' as const, who: (State.s.story === 'conv' ? 'mike' : 'reed'), emo: 'neutral', text: t.text }, ...t.do] })),
           { text: 'Назад', tag: 'leave' as const, do: [] },
         ] }]);
         return;
@@ -318,14 +321,14 @@ export class InterrogationScene extends Phaser.Scene {
       }
       case 'accuse': {
         const acc = this.def.accusations.filter((a) => check(a.if));
-        this.play([{ t: 'choice', prompt: 'В чём обвинить?', options: [
+        this.play([{ t: 'choice', prompt: State.s.story === 'conv' ? 'Какой вывод?' : 'В чём обвинить?', options: [
           ...acc.map((a) => ({ text: a.text, tag: 'accuse' as const, do: [{ t: 'flag' as const, k: `acc_pick_${this.def.id}`, v: a.id }] })),
           { text: 'Передумать', tag: 'leave' as const, do: [{ t: 'flag' as const, k: `acc_pick_${this.def.id}`, v: '' }] },
         ] }], () => this.resolveAccusation());
         return;
       }
       case 'leave': {
-        this.play([{ t: 'say', who: 'reed', emo: 'tired', text: 'На сегодня хватит. Я ещё вернусь.' }], () => this.leave());
+        this.play([{ t: 'say', who: (State.s.story === 'conv' ? 'mike' : 'reed'), emo: 'tired', text: 'На сегодня хватит. Я ещё вернусь.' }], () => this.leave());
         return;
       }
     }
@@ -347,7 +350,7 @@ export class InterrogationScene extends Phaser.Scene {
     const s = this.visibleStatements()[this.selStatement];
     if (!id || !s) { this.setMode('menu'); return; }
     const evName = EVIDENCE[id]?.name ?? id;
-    const show: Action = { t: 'say', who: 'reed', emo: 'neutral', text: `Взгляните: ${evName.charAt(0).toLowerCase() + evName.slice(1)}.` };
+    const show: Action = { t: 'say', who: (State.s.story === 'conv' ? 'mike' : 'reed'), emo: 'neutral', text: `Взгляните: ${evName.charAt(0).toLowerCase() + evName.slice(1)}.` };
     if (this.prog.exposed.includes(s.id)) { this.play([{ t: 'say', who: 'think', emo: 'smirk', text: 'Эту ложь я уже поймал.' }]); return; }
     if (s.lie && s.proof?.includes(id)) {
       if (s.pressReveals && !this.prog.pressed.includes(s.id)) {

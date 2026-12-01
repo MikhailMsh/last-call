@@ -1,4 +1,5 @@
 export interface SettingsData {
+  master: number;     // 0..10
   music: number;      // 0..10
   sfx: number;        // 0..10
   mute: boolean;
@@ -9,7 +10,7 @@ export interface SettingsData {
 }
 
 const KEY = 'lastcall.settings.v2';
-const DEFAULTS: SettingsData = { music: 6, sfx: 8, mute: false, textSpeed: 1, textSize: 1, shake: true, crt: true };
+const DEFAULTS: SettingsData = { master: 8, music: 6, sfx: 8, mute: false, textSpeed: 1, textSize: 1, shake: true, crt: true };
 
 export const Settings = {
   data: { ...DEFAULTS } as SettingsData,

@@ -3,6 +3,39 @@ import tinyCyr from '@fontsource/tiny5/files/tiny5-cyrillic-400-normal.woff2?url
 import tinyLat from '@fontsource/tiny5/files/tiny5-latin-400-normal.woff2?url';
 import psCyr from '@fontsource/press-start-2p/files/press-start-2p-cyrillic-400-normal.woff2?url';
 import psLat from '@fontsource/press-start-2p/files/press-start-2p-latin-400-normal.woff2?url';
+import ptCyr from '@fontsource/pt-sans/files/pt-sans-cyrillic-400-normal.woff2?url';
+import ptLat from '@fontsource/pt-sans/files/pt-sans-latin-400-normal.woff2?url';
+import ptCyrB from '@fontsource/pt-sans/files/pt-sans-cyrillic-700-normal.woff2?url';
+import ptLatB from '@fontsource/pt-sans/files/pt-sans-latin-700-normal.woff2?url';
+
+// Readable text: PT Sans (OFL, designed for Cyrillic) rendered as vector text
+// at the full canvas resolution. Pixel fonts stay for headings and signage.
+export const VFAMILY = '"LCSans", "PT Sans", Arial, sans-serif';
+/** Vector text styles: size in art pixels and weight. */
+export const VSTYLE: Record<string, { size: number; bold: boolean; line: number }> = {
+  body: { size: 8, bold: false, line: 11 },
+  bodyB: { size: 8, bold: true, line: 11 },
+  sm: { size: 7, bold: false, line: 10 },
+  md: { size: 9, bold: false, line: 12 },
+  mdB: { size: 9, bold: true, line: 12 },
+  lg: { size: 11, bold: false, line: 14 },
+  lgB: { size: 11, bold: true, line: 14 },
+};
+export const isVector = (key: string) => key in VSTYLE;
+let mctx: CanvasRenderingContext2D | null = null;
+const mcache = new Map<string, number>();
+function vmeasure(text: string, key: string) {
+  const st = VSTYLE[key];
+  const ck = key + '|' + text;
+  const hit = mcache.get(ck);
+  if (hit !== undefined) return hit;
+  if (!mctx) mctx = document.createElement('canvas').getContext('2d')!;
+  mctx.font = `${st.bold ? 700 : 400} ${st.size * 10}px ${VFAMILY}`;
+  const w = mctx.measureText(text).width / 10;
+  if (mcache.size > 20000) mcache.clear();
+  mcache.set(ck, w);
+  return w;
+}
 
 // Pixel fonts (SIL OFL): Tiny5 for body copy, Press Start 2P for headings.
 // They are rasterised once at their native pixel size, thresholded to 1-bit
@@ -103,7 +136,11 @@ function bake(key: string, family: string, size: number, spacing: number, lineGa
 export async function bakeFonts() {
   await load('LCTiny', [tinyLat, tinyCyr]);
   await load('LCPress', [psLat, psCyr]);
-  bake('body', 'LCTiny', 8, 0, 3);
+  for (const [u, w] of [[ptLat, '400'], [ptCyr, '400'], [ptLatB, '700'], [ptCyrB, '700']] as const) {
+    const f = new FontFace('LCSans', `url(${u})`, { weight: w });
+    await f.load(); (document.fonts as any).add(f);
+  }
+  bake('pix', 'LCTiny', 8, 0, 3);
   bake('head', 'LCPress', 8, 0, 3);
 }
 
@@ -135,6 +172,7 @@ export function registerFonts(scene: Phaser.Scene) {
 }
 
 export function measure(text: string, key = 'body'): number {
+  if (isVector(key)) return vmeasure(text, key);
   const f = FONTS[key];
   let w = 0;
   for (const ch of text) w += f.glyphs.get(ch)?.adv ?? f.glyphs.get('?')!.adv;
@@ -162,7 +200,7 @@ export function drawTextMask(
   target: { mask: (m: Uint8Array, w: number, h: number, x: number, y: number, c: string) => void },
   text: string, x: number, y: number, color: string, key = 'body',
 ) {
-  const f = FONTS[key];
+  const f = FONTS[key === 'body' ? 'pix' : key];
   let cx = x;
   for (const ch of text) {
     const g = f.glyphs.get(ch);

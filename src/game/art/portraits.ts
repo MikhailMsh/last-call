@@ -21,7 +21,7 @@ export interface CharSpec {
   headW: number; headH: number; jaw: number; // 0 round .. 1 square
   headY?: number;             // vertical offset
   neckW: number;
-  hair: 'slick' | 'bob' | 'bald' | 'crew' | 'curlers' | 'messy' | 'none' | 'side';
+  hair: 'slick' | 'bob' | 'bald' | 'crew' | 'curlers' | 'messy' | 'none' | 'side' | 'long' | 'bun';
   hairRamp: RampName; hairLvl: number;
   brows: number;              // thickness 1..2
   browRamp?: RampName; browLvl?: number;
@@ -31,7 +31,7 @@ export interface CharSpec {
   stubble?: boolean; mustache?: boolean;
   glasses?: 'round' | 'big';
   wrinkles?: number;          // 0..2
-  outfit: 'trench' | 'lab' | 'uniform' | 'cardigan' | 'redcoat' | 'housecoat' | 'shadow';
+  outfit: 'trench' | 'lab' | 'uniform' | 'cardigan' | 'redcoat' | 'housecoat' | 'shadow' | 'suit' | 'hoodie' | 'blouse' | 'sweater';
   shirt: string; tie?: string;
   headphones?: boolean; earrings?: boolean; scarf?: string;
   keyLight: RampName; keySide: -1 | 1; rim: RampName;
@@ -58,7 +58,7 @@ export function paintPortrait(spec: CharSpec, ex: Expr, s: number): PixelCanvas 
   const shoulderY = headY + hh + S(6);
   const sw = S(spec.shoulders) / 2;
   const coatRamp: Record<string, [RampName, number]> = {
-    trench: ['beige', 2], lab: ['grey', 5], uniform: ['navy', 3], cardigan: ['teal', 2], redcoat: ['burg', 3], housecoat: ['burg', 2], shadow: ['navy', 1],
+    trench: ['beige', 2], lab: ['grey', 5], suit: ['navy', 2], hoodie: ['grey', 2], blouse: ['teal', 3], sweater: ['burg', 2], uniform: ['navy', 3], cardigan: ['teal', 2], redcoat: ['burg', 3], housecoat: ['burg', 2], shadow: ['navy', 1],
   };
   const [cr, cl] = coatRamp[spec.outfit];
   const coat = RAMPS[cr][cl], coatD = RAMPS[cr][Math.max(0, cl - 1)], coatL = RAMPS[cr][Math.min(6, cl + 1)];
@@ -69,7 +69,7 @@ export function paintPortrait(spec: CharSpec, ex: Expr, s: number): PixelCanvas 
   p.rect(cx - nw, headY + hh - S(6), nw * 2, S(12), skinCol(spec, -1));
   p.rect(cx - nw, headY + hh - S(1), nw * 2, S(3), skinCol(spec, -2)); // under-chin shadow
   // shirt V / collar
-  if (spec.outfit === 'trench' || spec.outfit === 'uniform' || spec.outfit === 'lab') {
+  if (spec.outfit === 'trench' || spec.outfit === 'uniform' || spec.outfit === 'lab' || spec.outfit === 'suit') {
     p.poly([[cx - nw - S(1), shoulderY - S(1)], [cx + nw + S(1), shoulderY - S(1)], [cx + S(2), H], [cx - S(2), H]], spec.shirt);
     if (spec.tie) {
       p.poly([[cx - S(2), shoulderY + S(1)], [cx + S(2), shoulderY + S(1)], [cx + S(3), H], [cx - S(3), H]], spec.tie);
@@ -95,6 +95,24 @@ export function paintPortrait(spec: CharSpec, ex: Expr, s: number): PixelCanvas 
       p.rect(cx + S(9), shoulderY + S(12), S(5), S(1), C.teal2); // pen in pocket
       p.vline(cx + S(10), shoulderY + S(9), S(4), C.navy2);
     }
+  }
+  if (spec.outfit === 'hoodie') {
+    // hood bunched around the neck, drawstrings
+    p.poly([[cx - nw - S(6), shoulderY - S(3)], [cx + nw + S(6), shoulderY - S(3)], [cx + nw + S(3), shoulderY + S(5)], [cx - nw - S(3), shoulderY + S(5)]], coatL);
+    p.poly([[cx - nw, shoulderY - S(1)], [cx + nw, shoulderY - S(1)], [cx, shoulderY + S(4)]], skinCol(spec, -2));
+    p.vline(cx - S(3), shoulderY + S(4), S(9), C.grey3); p.vline(cx + S(3), shoulderY + S(4), S(8), C.grey3);
+    p.rect(cx - sw + S(10), H - S(9), sw * 2 - S(20), S(1), coatD);
+  }
+  if (spec.outfit === 'blouse') {
+    p.poly([[cx - nw - S(1), shoulderY - S(1)], [cx + nw + S(1), shoulderY - S(1)], [cx, shoulderY + S(8)]], skinCol(spec, -1));
+    p.poly([[cx - nw - S(2), shoulderY - S(2)], [cx - S(1), shoulderY + S(8)], [cx - nw - S(6), shoulderY + S(4)]], coatL);
+    p.poly([[cx + nw + S(2), shoulderY - S(2)], [cx + S(1), shoulderY + S(8)], [cx + nw + S(6), shoulderY + S(4)]], coatL);
+    if (spec.shirt) p.rect(cx - S(1), shoulderY + S(10), S(2), S(2), spec.shirt); // brooch
+  }
+  if (spec.outfit === 'sweater') {
+    p.rect(cx - nw - S(2), shoulderY - S(2), nw * 2 + S(4), S(3), coatD);
+    for (let y = shoulderY + S(6); y < H; y += S(5)) for (let x = cx - sw + S(4); x < cx + sw - S(4); x += S(6)) p.px(x + ((y / S(5)) % 2) * S(3), y, coatL);
+    if (spec.tie) p.rect(cx - S(2), shoulderY - S(1), S(4), S(2), spec.tie); // shirt collar peeking
   }
   if (spec.outfit === 'cardigan') {
     p.poly([[cx - nw - S(1), shoulderY - S(1)], [cx + nw + S(1), shoulderY - S(1)], [cx + S(1), H], [cx - S(1), H]], spec.shirt);
@@ -255,6 +273,17 @@ export function paintPortrait(spec: CharSpec, ex: Expr, s: number): PixelCanvas 
       p.poly([[cx - hw - S(2), headY], [cx - hw - S(2), top], [cx, top - S(5)], [cx + hw + S(2), top], [cx + hw + S(2), headY], [cx + hw, top + S(5)], [cx - hw, top + S(5)]], hc);
       for (let i = 0; i < 4; i++) { p.rect(cx - hw + S(i * 5) - S(1), top - S(4) + (i % 2) * S(2), S(4), S(3), C.teal3); p.hline(cx - hw + S(i * 5) - S(1), top - S(3) + (i % 2) * S(2), S(4), C.teal2); }
       break;
+    case 'long':
+      p.poly([[cx - hw - S(3), shoulderY + S(6)], [cx - hw - S(3), top + S(2)], [cx - hw * 0.4, top - S(4)], [cx + hw * 0.5, top - S(4)], [cx + hw + S(3), top + S(2)], [cx + hw + S(4), shoulderY + S(6)], [cx + hw - S(1), shoulderY + S(2)], [cx + hw - S(1), top + S(6)], [cx + hw * 0.3, top + S(3)], [cx - hw * 0.6, top + S(5)], [cx - hw + S(1), top + S(8)], [cx - hw + S(1), shoulderY + S(2)]], hc);
+      p.line(cx - hw * 0.4, top - S(2), cx + hw * 0.4, top - S(3), hl);
+      p.line(cx + hw + S(1), top + S(4), cx + hw + S(2), shoulderY, hl);
+      break;
+    case 'bun':
+      p.poly([[cx - hw - S(1), headY - S(2)], [cx - hw, top], [cx, top - S(3)], [cx + hw, top], [cx + hw + S(1), headY - S(2)], [cx + hw * 0.7, top + S(3)], [cx - hw * 0.7, top + S(3)]], hc);
+      p.ellipse(cx + S(1), top - S(5), S(5), S(4), hc);
+      p.line(cx - S(2), top - S(7), cx + S(3), top - S(6), hl);
+      p.line(cx - hw * 0.5, top - S(1), cx + hw * 0.4, top - S(1), hl);
+      break;
     case 'side':
       p.poly([[cx - hw - S(1), headY - S(1)], [cx - hw, top], [cx + hw * 0.2, top - S(3)], [cx + hw + S(1), top + S(1)], [cx + hw + S(1), headY - S(1)], [cx + hw * 0.6, top + S(3)], [cx - hw * 0.5, top + S(4)]], hc);
       p.line(cx - hw * 0.3, top - S(1), cx - hw * 0.4, top + S(3), hd);
@@ -368,6 +397,102 @@ export const CAST: CharSpec[] = [
       neutral: E({}), worried: E({ brow: 'sad', mouth: 'frown' }), offended: E({ brow: 'angry', mouth: 'tight' }),
       surprised: E({ brow: 'raised', eyes: 'wide', mouth: 'open' }), sly: E({ brow: 'skeptic', mouth: 'smirk', eyes: 'left' }),
     },
+  },
+  // ------------------------------------------------ «Дело о потерянной конверсии»
+  {
+    key: 'mike', skin: 4, headW: 20, headH: 26, jaw: 0.7, neckW: 9, hair: 'side', hairRamp: 'navy', hairLvl: 1,
+    brows: 2, eyeColor: C.amber1, nose: 'long', stubble: true, glasses: 'round', wrinkles: 1,
+    outfit: 'sweater', shirt: C.beige2, tie: C.beige3, keyLight: 'cyan', keySide: -1, rim: 'amber', shoulders: 46,
+    emotions: {
+      neutral: E({}), smirk: E({ brow: 'skeptic', mouth: 'smirk' }), think: E({ brow: 'skeptic', eyes: 'down' }),
+      tired: E({ brow: 'sad', eyes: 'narrow' }), surprised: E({ brow: 'raised', eyes: 'wide', mouth: 'open' }), angry: E({ brow: 'angry', mouth: 'tight' }),
+    },
+  },
+  {
+    key: 'dina', skin: 5, headW: 19, headH: 25, jaw: 0.3, neckW: 7, hair: 'bun', hairRamp: 'amber', hairLvl: 2,
+    brows: 1, eyeColor: C.teal2, nose: 'small', lips: C.red, earrings: true,
+    outfit: 'blouse', shirt: C.amber3, keyLight: 'amber', keySide: 1, rim: 'cyan', shoulders: 40,
+    emotions: {
+      neutral: E({}), excited: E({ brow: 'raised', eyes: 'wide', mouth: 'wide' }), angry: E({ brow: 'angry', mouth: 'tight' }),
+      smirk: E({ mouth: 'smirk' }), worried: E({ brow: 'sad', mouth: 'frown' }), surprised: E({ brow: 'raised', eyes: 'wide', mouth: 'open' }),
+    },
+  },
+  {
+    key: 'lev', skin: 4, headW: 22, headH: 27, jaw: 0.5, neckW: 10, hair: 'bald', hairRamp: 'grey', hairLvl: 3,
+    brows: 2, browRamp: 'grey', browLvl: 3, eyeColor: C.navy2, nose: 'broad', glasses: 'big', wrinkles: 1, mustache: true,
+    outfit: 'cardigan', shirt: C.steel, keyLight: 'teal', keySide: 1, rim: 'teal', shoulders: 48,
+    emotions: {
+      neutral: E({}), smug: E({ brow: 'skeptic', mouth: 'smirk', eyes: 'narrow' }), nervous: E({ brow: 'sad', eyes: 'left', mouth: 'tight', sweat: true }),
+      surprised: E({ brow: 'raised', eyes: 'wide' }), broken: E({ brow: 'sad', eyes: 'down', mouth: 'frown' }),
+    },
+  },
+  {
+    key: 'margo', skin: 3, headW: 19, headH: 25, jaw: 0.3, neckW: 7, hair: 'long', hairRamp: 'grey', hairLvl: 5,
+    brows: 1, browRamp: 'grey', browLvl: 3, eyeColor: C.teal3, nose: 'small', wrinkles: 1, earrings: true,
+    outfit: 'cardigan', shirt: C.burg2, keyLight: 'amber', keySide: -1, rim: 'teal', shoulders: 40,
+    emotions: {
+      neutral: E({}), smile: E({ mouth: 'smirk', eyes: 'narrow' }), think: E({ brow: 'skeptic', eyes: 'left' }),
+      stern: E({ brow: 'angry', mouth: 'tight' }), surprised: E({ brow: 'raised', eyes: 'wide' }),
+    },
+  },
+  {
+    key: 'taras', skin: 4, headW: 20, headH: 26, jaw: 0.6, neckW: 9, hair: 'messy', hairRamp: 'amber', hairLvl: 1,
+    brows: 1, eyeColor: C.grey2, nose: 'long', stubble: true, headphones: true,
+    outfit: 'hoodie', shirt: C.grey1, keyLight: 'cyan', keySide: 1, rim: 'neon', shoulders: 46,
+    emotions: {
+      neutral: E({ eyes: 'narrow' }), smirk: E({ brow: 'skeptic', mouth: 'smirk' }), annoyed: E({ brow: 'angry', eyes: 'narrow', mouth: 'tight' }),
+      surprised: E({ brow: 'raised', eyes: 'wide', mouth: 'open' }), think: E({ brow: 'skeptic', eyes: 'down' }),
+    },
+  },
+  {
+    key: 'belsky', skin: 4, headW: 22, headH: 27, jaw: 0.9, neckW: 11, hair: 'slick', hairRamp: 'grey', hairLvl: 4,
+    brows: 2, browRamp: 'grey', browLvl: 3, eyeColor: C.navy, nose: 'broad', wrinkles: 1,
+    outfit: 'suit', shirt: C.paper, tie: C.red, keyLight: 'amber', keySide: -1, rim: 'cyan', shoulders: 52,
+    emotions: {
+      neutral: E({}), smile: E({ mouth: 'wide', eyes: 'narrow' }), skeptic: E({ brow: 'skeptic', mouth: 'frown' }),
+      angry: E({ brow: 'angry', mouth: 'open' }), nervous: E({ brow: 'sad', eyes: 'right', mouth: 'tight', sweat: true }),
+    },
+  },
+  {
+    key: 'plum', skin: 5, headW: 24, headH: 26, jaw: 0.6, neckW: 13, hair: 'crew', hairRamp: 'grey', hairLvl: 5,
+    brows: 2, browRamp: 'grey', browLvl: 4, eyeColor: C.grey, nose: 'broad', wrinkles: 2,
+    outfit: 'suit', shirt: C.beige3, tie: C.amber2, keyLight: 'amber', keySide: 1, rim: 'burg', shoulders: 56,
+    emotions: {
+      neutral: E({}), proud: E({ brow: 'raised', mouth: 'smirk', eyes: 'narrow' }), angry: E({ brow: 'angry', mouth: 'open' }),
+      confused: E({ brow: 'sad', eyes: 'left', mouth: 'open' }),
+    },
+  },
+  {
+    key: 'valya', skin: 5, headW: 20, headH: 24, jaw: 0.2, neckW: 8, hair: 'bun', hairRamp: 'grey', hairLvl: 5, headY: 1,
+    brows: 1, browRamp: 'grey', browLvl: 4, eyeColor: C.teal2, nose: 'small', glasses: 'big', wrinkles: 2, lips: C.burg2,
+    outfit: 'sweater', shirt: C.teal3, keyLight: 'amber', keySide: -1, rim: 'teal', shoulders: 42,
+    emotions: {
+      neutral: E({}), smile: E({ mouth: 'smirk', eyes: 'narrow' }), worried: E({ brow: 'sad', mouth: 'frown' }),
+      offended: E({ brow: 'angry', mouth: 'tight' }), surprised: E({ brow: 'raised', eyes: 'wide', mouth: 'open' }),
+    },
+  },
+  {
+    key: 'kirill', skin: 3, headW: 19, headH: 25, jaw: 0.4, neckW: 8, hair: 'crew', hairRamp: 'navy', hairLvl: 0,
+    brows: 1, eyeColor: C.ink, nose: 'small', earrings: false,
+    outfit: 'hoodie', shirt: C.amber2, keyLight: 'neon', keySide: -1, rim: 'cyan', shoulders: 44,
+    emotions: {
+      neutral: E({}), smirk: E({ mouth: 'smirk' }), bored: E({ eyes: 'narrow', mouth: 'tight' }), surprised: E({ brow: 'raised', eyes: 'wide', mouth: 'open' }),
+    },
+  },
+  {
+    key: 'sergey', skin: 3, headW: 22, headH: 26, jaw: 0.8, neckW: 11, hair: 'crew', hairRamp: 'navy', hairLvl: 1,
+    brows: 2, eyeColor: C.amber0, nose: 'broad', stubble: true, mustache: true, wrinkles: 1,
+    outfit: 'trench', shirt: C.grey2, keyLight: 'amber', keySide: 1, rim: 'teal', shoulders: 52,
+    emotions: {
+      neutral: E({}), angry: E({ brow: 'angry', mouth: 'open' }), tired: E({ brow: 'sad', eyes: 'narrow' }),
+      smirk: E({ brow: 'skeptic', mouth: 'smirk' }), confused: E({ brow: 'sad', eyes: 'down', mouth: 'open' }),
+    },
+  },
+  {
+    key: 'mitya', skin: 5, headW: 19, headH: 25, jaw: 0.5, neckW: 8, hair: 'slick', hairRamp: 'amber', hairLvl: 3,
+    brows: 1, eyeColor: C.teal3, nose: 'small',
+    outfit: 'suit', shirt: C.cyan2, tie: C.neon, keyLight: 'cyan', keySide: 1, rim: 'neon', shoulders: 42,
+    emotions: { neutral: E({ mouth: 'smirk' }), excited: E({ brow: 'raised', eyes: 'wide', mouth: 'wide' }), confused: E({ brow: 'sad', mouth: 'open' }) },
   },
   {
     key: 'voice', skin: 2, headW: 21, headH: 27, jaw: 0.6, neckW: 9, hair: 'side', hairRamp: 'navy', hairLvl: 0,

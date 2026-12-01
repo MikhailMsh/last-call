@@ -5,7 +5,8 @@ import { C, tint } from '../art/palette';
 import { txt, panelImg, Menu } from '../ui/Ui';
 import { wrap } from '../art/fonts';
 import { EVIDENCE } from '../../content/evidence';
-import { DEDUCTIONS } from '../../content/chapter1/board';
+import { storyDeductions as SD } from '../../content/registry';
+const DEDUCTIONS = { get length() { return SD().length; } };
 
 /** Chapter end: cliffhanger card, then a case summary shaped by the player's decisions. */
 export class EndingScene extends Phaser.Scene {

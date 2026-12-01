@@ -36,7 +36,11 @@ export type Action =
   | { t: 'cg'; key: string | null }
   | { t: 'hide'; id: string }
   | { t: 'save' }
-  | { t: 'end' };
+  | { t: 'end' }
+  // chapter transition card; also unlocks the chapter and stores a checkpoint
+  | { t: 'chapter'; n: number; title: string; sub?: string }
+  // short contextual explanation; mistake=true counts a research mistake
+  | { t: 'lesson'; id: string; title: string; text: string; mistake?: boolean };
 
 export type EvidenceKind = 'photo' | 'document' | 'record' | 'audio' | 'object' | 'testimony';
 
@@ -49,6 +53,7 @@ export interface EvidenceDef {
   where: string;        // location found
   context: string;      // discovery context
   relevance: string;    // what it might mean
+  story?: 'conv';       // absent = «Последний звонок»
 }
 
 export interface CharacterDef {
@@ -59,6 +64,8 @@ export interface CharacterDef {
   bio: string;
   traits: string;
   notes: { if?: Cond; text: string }[]; // case notes revealed as the story progresses
+  story?: 'conv';
+  met?: Cond;           // when the dossier entry appears (story 2)
 }
 
 export interface Hotspot {
@@ -130,5 +137,6 @@ export interface DeductionDef {
   text: string;
   pairs: [string, string][];  // any of these evidence pairs creates the link
   key?: boolean;              // required for progress
+  story?: 'conv';
   onDeduce?: Action[];
 }

@@ -4,17 +4,35 @@ import { panel } from '../art/kit';
 import { C, tint, readable } from '../art/palette';
 import { Audio } from '../audio/AudioSystem';
 import { Settings } from '../state/Settings';
+import { VSTYLE, VFAMILY, isVector } from '../art/fonts';
+import { Z } from '../view';
 
-export function txt(scene: Phaser.Scene, x: number, y: number, s: string, color: string = C.beige3, font = 'body') {
-  const t = scene.add.bitmapText(Math.round(x), Math.round(y), font, s);
+/** Any text object the UI creates: vector (readable copy) or bitmap (pixel headings). */
+export type UText = Phaser.GameObjects.Text | Phaser.GameObjects.BitmapText;
+
+function make(scene: Phaser.Scene, x: number, y: number, s: string, font: string): UText {
+  if (isVector(font)) {
+    const st = VSTYLE[font];
+    const t = scene.add.text(Math.round(x * Z) / Z, Math.round((y - 2.4) * Z) / Z, s, {
+      fontFamily: VFAMILY, fontSize: st.size + 'px', fontStyle: st.bold ? 'bold' : 'normal',
+      color: '#ffffff', resolution: Z, lineSpacing: st.line - st.size * 1.25, padding: { top: 1, bottom: 1 },
+    });
+    t.texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
+    return t;
+  }
+  return scene.add.bitmapText(Math.round(x), Math.round(y), font, s);
+}
+
+export function txt(scene: Phaser.Scene, x: number, y: number, s: string, color: string = C.beige3, font = 'body'): UText {
+  const t = make(scene, x, y, s, font);
   t.setTint(tint(readable(color)));
   return t;
 }
 
-/** Text with a 1px dark drop shadow, for text over artwork. */
+/** Text with a dark drop shadow, for text over artwork. */
 export function shadowTxt(scene: Phaser.Scene, x: number, y: number, s: string, color: string = C.beige3, font = 'body') {
-  const sh = scene.add.bitmapText(Math.round(x) + 1, Math.round(y) + 1, font, s).setTint(tint(C.ink));
-  const t = scene.add.bitmapText(Math.round(x), Math.round(y), font, s).setTint(tint(readable(color)));
+  const sh = make(scene, x + 2 / Z, y + 2 / Z, s, font).setTint(tint(C.ink));
+  const t = make(scene, x, y, s, font).setTint(tint(readable(color)));
   const c = scene.add.container(0, 0, [sh, t]);
   (c as any).setText = (v: string) => { sh.setText(v); t.setText(v); };
   (c as any).main = t;
@@ -46,7 +64,7 @@ export interface MenuItem { label: string; enabled?: boolean; action: () => void
 export class Menu {
   scene: Phaser.Scene;
   items: MenuItem[];
-  rows: Phaser.GameObjects.BitmapText[] = [];
+  rows: UText[] = [];
   cursor: Phaser.GameObjects.Image;
   index = 0;
   active = true;

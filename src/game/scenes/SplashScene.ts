@@ -26,7 +26,7 @@ export class SplashScene extends Phaser.Scene {
       this.input.keyboard!.off('keydown', goOn);
       this.input.off('pointerdown', goOn);
       this.cameras.main.fadeOut(500, 0, 0, 0);
-      this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('title', { intro: true }));
+      this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('storyselect'));
     };
     this.input.keyboard!.on('keydown', goOn);
     this.input.on('pointerdown', goOn);

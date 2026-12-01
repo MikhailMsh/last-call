@@ -10,10 +10,14 @@ import { BoardScene } from './BoardScene';
 import { TravelScene } from './TravelScene';
 import { IntroScene } from './IntroScene';
 import { EndingScene } from './EndingScene';
+import { StorySelectScene, ChaptersScene, ConvTitleScene } from './StoryScenes';
+import { FunnelScene } from './FunnelScene';
+import { UsabilityScene } from './UsabilityScene';
+import { ConvEndingScene } from './ConvEndingScene';
 import { PauseScene, SettingsScene, SaveLoadScene, AboutScene } from './MenuScenes';
 
 export const SCENES = [
-  SplashScene, TitleScene, IntroScene, LocationScene, InterrogationScene, TravelScene, EndingScene,
-  BoardScene, EvidenceScene, DialogueScene, PauseScene, SettingsScene, SaveLoadScene, AboutScene,
+  SplashScene, StorySelectScene, ConvTitleScene, TitleScene, FunnelScene, UsabilityScene, ConvEndingScene, IntroScene, LocationScene, InterrogationScene, TravelScene, EndingScene,
+  BoardScene, EvidenceScene, DialogueScene, PauseScene, SettingsScene, SaveLoadScene, AboutScene, ChaptersScene,
   GalleryScene, CrtScene,
 ];

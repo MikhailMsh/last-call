@@ -6,7 +6,7 @@ import { Settings } from '../state/Settings';
 // jazz loops scheduled with a look-ahead clock and cross-faded on change.
 
 type TrackId = 'none' | 'title' | 'office' | 'tension' | 'radio' | 'morgue' | 'drive' | 'board' | 'ending';
-type AmbId = 'rain_loud' | 'rain' | 'rain_in' | 'hum' | 'car' | 'traffic' | 'studio' | 'cold';
+type AmbId = 'rain_loud' | 'rain' | 'rain_in' | 'hum' | 'car' | 'traffic' | 'studio' | 'cold' | 'office';
 
 const mtof = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 
@@ -76,7 +76,7 @@ class AudioSystemImpl {
     if (!this.ctx) return;
     const s = Settings.data;
     const now = this.ctx.currentTime;
-    this.master.gain.setTargetAtTime(s.mute ? 0 : 0.9, now, 0.05);
+    this.master.gain.setTargetAtTime(s.mute ? 0 : 0.9 * ((s.master ?? 8) / 8), now, 0.05);
     this.musicBus.gain.setTargetAtTime((s.music / 10) * 0.55, now, 0.1);
     this.sfxBus.gain.setTargetAtTime((s.sfx / 10) * 0.8, now, 0.05);
     this.ambBus.gain.setTargetAtTime((s.sfx / 10) * 0.55, now, 0.1);
@@ -115,6 +115,11 @@ class AudioSystemImpl {
     if (!this.ctx || Settings.data.mute) return;
     const c = this.ctx, t = c.currentTime + 0.005, out = this.sfxBus;
     switch (id) {
+      case 'keys': for (let i = 0; i < 9; i++) this.noiseBurst(t + i * (0.05 + Math.random() * 0.06), 0.014, 0.09, 'bandpass', 2400 + Math.random() * 1200, 5, out); break;
+      case 'beep': this.osc('square', 1046, t, 0.09, 0.04, out); this.osc('square', 1568, t + 0.11, 0.12, 0.035, out); break;
+      case 'mail': [76, 83, 88].forEach((m, i) => this.osc('triangle', mtof(m), t + i * 0.08, 0.18, 0.05, out)); break;
+      case 'modem': for (let i = 0; i < 6; i++) this.osc('square', 900 + ((i * 523) % 1400), t + i * 0.09, 0.08, 0.02, out); this.noiseBurst(t + 0.55, 0.5, 0.04, 'bandpass', 2200, 2, out); break;
+      case 'click': this.noiseBurst(t, 0.01, 0.3, 'highpass', 3500, 1, out); break;
       case 'tick': {
         if (t - this.lastTick < 0.03) return; this.lastTick = t;
         this.osc('square', 1650, t, 0.025, 0.035, out); break;
@@ -450,6 +455,19 @@ class AudioSystemImpl {
       const r = this.loopNoise('bandpass', 250, 2, g);
       stops.push(() => { o.stop(); o2.stop(); r.s.stop(); });
       level = 0.45;
+    }
+    if (id === 'office') {
+      // air conditioning + far-off keyboards + faint CRT whine
+      const r = this.loopNoise('lowpass', 420, 0.4, g);
+      const whine = c.createOscillator(); whine.type = 'sine'; whine.frequency.value = 15600;
+      const wg = c.createGain(); wg.gain.value = 0.004; whine.connect(wg); wg.connect(g); whine.start();
+      stops.push(() => { r.s.stop(); whine.stop(); });
+      timers.push(window.setInterval(() => {
+        if (!this.ctx || Math.random() < 0.45) return; const t = this.ctx.currentTime;
+        const n = 3 + Math.floor(Math.random() * 9);
+        for (let i = 0; i < n; i++) this.noiseBurst(t + i * (0.07 + Math.random() * 0.08), 0.012, 0.025, 'bandpass', 2600 + Math.random() * 900, 5, g);
+      }, 1700));
+      level = 0.35;
     }
     g.gain.exponentialRampToValueAtTime(level, c.currentTime + 2);
     return { gain: g, stop: () => { stops.forEach((s) => { try { s(); } catch { /* */ } }); timers.forEach(clearInterval); g.disconnect(); } };

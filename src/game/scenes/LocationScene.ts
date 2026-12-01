@@ -4,7 +4,7 @@ import type { Hotspot, LocationDef } from '../../content/types';
 import { State, check } from '../state/GameState';
 import { Audio } from '../audio/AudioSystem';
 import { C, tint, readable } from '../art/palette';
-import { txt, panelImg } from '../ui/Ui';
+import { txt, panelImg, type UText } from '../ui/Ui';
 import { measure } from '../art/fonts';
 import { runScript } from './DialogueScene';
 import { go, fadeIn } from '../systems/Flow';
@@ -26,19 +26,19 @@ export class LocationScene extends Phaser.Scene {
   busy = false;
   brackets!: Phaser.GameObjects.Graphics;
   label!: Phaser.GameObjects.Container;
-  labelText!: Phaser.GameObjects.BitmapText;
+  labelText!: UText;
   labelBg!: Phaser.GameObjects.Image;
   hud!: Phaser.GameObjects.Container;
-  clockText!: Phaser.GameObjects.BitmapText;
-  objText!: Phaser.GameObjects.BitmapText;
-  evBadge!: Phaser.GameObjects.BitmapText;
+  clockText!: UText;
+  objText!: UText;
+  evBadge!: UText;
   npcs: Record<string, Phaser.GameObjects.Sprite> = {};
   unsub: (() => void) | null = null;
   afterRunning = false;
 
   constructor() { super('location'); }
 
-  create(data: { id: string; resumed?: boolean }) {
+  create(data: { id: string; resumed?: boolean; run?: string }) {
     (this as any)._leaving = false;
     this.busy = false; this.focus = -1; this.spots = []; this.npcs = {};
     this.def = LOCATIONS[data.id] ?? LOCATIONS.office;
@@ -114,7 +114,9 @@ export class LocationScene extends Phaser.Scene {
 
     Audio.music(d.music);
     Audio.ambience(d.amb);
-    if (d.onEnter) this.time.delayedCall(data.resumed ? 300 : 650, () => this.run(d.onEnter!));
+    const entry = data.run ?? d.onEnter;
+    // Block hotspots until the entry script starts, so a quick click can't race it.
+    if (entry) { this.busy = true; this.time.delayedCall(data.resumed ? 300 : 650, () => this.run(entry)); }
     State.save('auto');
   }
 
@@ -192,7 +194,7 @@ export class LocationScene extends Phaser.Scene {
       this.spots.forEach((s, k) => {
         if (!this.visibleSpot(k)) return;
         const h = s.h;
-        if (p.x >= h.x && p.x < h.x + h.w && p.y >= h.y && p.y < h.y + h.h && h.w * h.h < area) { area = h.w * h.h; best = k; }
+        if (p.worldX >= h.x && p.worldX < h.x + h.w && p.worldY >= h.y && p.worldY < h.y + h.h && h.w * h.h < area) { area = h.w * h.h; best = k; }
       });
       i = best;
     }
@@ -282,7 +284,7 @@ export class LocationScene extends Phaser.Scene {
     this.afterRunning = false;
     // re-show hover under pointer
     const p = this.input.activePointer;
-    const idx = this.spots.findIndex((s, k) => this.visibleSpot(k) && p.x >= s.h.x && p.x < s.h.x + s.h.w && p.y >= s.h.y && p.y < s.h.y + s.h.h);
+    const idx = this.spots.findIndex((s, k) => this.visibleSpot(k) && p.worldX >= s.h.x && p.worldX < s.h.x + s.h.w && p.worldY >= s.h.y && p.worldY < s.h.y + s.h.h);
     if (idx >= 0 && !this.busy) this.hover(idx, true);
   }
 

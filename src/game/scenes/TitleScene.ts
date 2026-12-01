@@ -1,16 +1,18 @@
 import Phaser from 'phaser';
-import { Menu, txt, shadowTxt } from '../ui/Ui';
+import { Menu, txt, shadowTxt, type UText } from '../ui/Ui';
 import { C, tint } from '../art/palette';
 import { Audio } from '../audio/AudioSystem';
 import { Rain } from '../systems/Rain';
 import { State } from '../state/GameState';
 import { go } from '../systems/Flow';
+import { Progress } from '../state/Story';
+import { storyMenu } from './StoryScenes';
 
 export class TitleScene extends Phaser.Scene {
   far!: Phaser.GameObjects.Image; mid!: Phaser.GameObjects.Image; near!: Phaser.GameObjects.Image;
   phase: 'intro' | 'press' | 'menu' = 'intro';
   menu?: Menu;
-  press!: Phaser.GameObjects.BitmapText;
+  press!: UText;
   t0 = 0;
 
   constructor() { super('title'); }
@@ -126,18 +128,12 @@ export class TitleScene extends Phaser.Scene {
     this.tweens.killTweensOf(this.press);
     this.press.setVisible(false);
     const hasSave = !!State.latestSlot();
-    const box = this.add.rectangle(192 - 62, 118, 124, 66, 0x05060c, 0.92).setOrigin(0, 0).setDepth(39);
+    const box = this.add.rectangle(192 - 62, 118, 124, 70, 0x05060c, 0.92).setOrigin(0, 0).setDepth(39);
     this.add.rectangle(192 - 62, 118, 124, 1, tint(C.amber1)).setOrigin(0, 0).setDepth(39);
-    this.add.rectangle(192 - 62, 183, 124, 1, tint(C.amber1)).setOrigin(0, 0).setDepth(39);
+    this.add.rectangle(192 - 62, 187, 124, 1, tint(C.amber1)).setOrigin(0, 0).setDepth(39);
     box.setAlpha(0);
     this.tweens.add({ targets: box, alpha: 0.92, duration: 250 });
-    this.menu = new Menu(this, 158, 124, [
-      { label: 'НОВАЯ ИГРА', action: () => this.newGame() },
-      { label: 'ПРОДОЛЖИТЬ', enabled: hasSave, action: () => this.continueGame() },
-      { label: 'ЗАГРУЗИТЬ', enabled: hasSave, action: () => this.openOverlay('saveload', { mode: 'load' }) },
-      { label: 'НАСТРОЙКИ', action: () => this.openOverlay('settings', {}) },
-      { label: 'ОБ ИГРЕ', action: () => this.openOverlay('about', {}) },
-    ], { gap: 11, width: 90 });
+    this.menu = storyMenu(this, 'call', 150, 124, () => this.newGame());
     this.menu.container.setDepth(41);
   }
 
@@ -152,7 +148,9 @@ export class TitleScene extends Phaser.Scene {
       // Prevent accidental loss of progress: new game never overwrites manual slots,
       // and only replaces the autosave once the player starts playing.
     }
+    State.setStory('call');
     State.newGame();
+    Progress.reach('call', 1, State.s);
     Audio.music('none');
     go(this, 'intro', {}, 1200);
   }

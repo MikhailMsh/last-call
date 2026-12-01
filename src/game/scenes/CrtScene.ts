@@ -20,9 +20,9 @@ export class CrtScene extends Phaser.Scene {
     const p = this.input.activePointer;
     const k = this.game.registry.get('cursor') ?? 'arrow';
     const off = k === 'look' || k === 'talk' || k === 'exit' ? 4 : k === 'take' ? 4 : 0;
-    this.cur.setPosition(Math.round(p.x) - off, Math.round(p.y) - (k === 'arrow' ? 0 : 5));
+    this.cur.setPosition(Math.round(p.worldX) - off, Math.round(p.worldY) - (k === 'arrow' ? 0 : 5));
     this.cur.setFrame(CURSOR_FRAME[k] ?? 0);
-    this.cur.setVisible(p.x > 0 || p.y > 0);
+    this.cur.setVisible(p.worldX > 0 || p.worldY > 0);
     this.scene.bringToTop();
   }
 }

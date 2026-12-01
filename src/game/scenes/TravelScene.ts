@@ -3,7 +3,7 @@ import { wrap } from '../art/fonts';
 import { State } from '../state/GameState';
 import { Audio } from '../audio/AudioSystem';
 import { C, tint } from '../art/palette';
-import { txt, shadowTxt } from '../ui/Ui';
+import { txt, shadowTxt, type UText } from '../ui/Ui';
 import { runScript } from './DialogueScene';
 import { go, fadeIn } from '../systems/Flow';
 import { Rain } from '../systems/Rain';
@@ -25,7 +25,7 @@ const STATIONS: Station[] = [
 /** Driving in the rain. First trip: tune the radio to find KMRD. */
 export class TravelScene extends Phaser.Scene {
   freq = 96.0;
-  dial!: Phaser.GameObjects.BitmapText;
+  dial!: UText;
   sub!: Phaser.GameObjects.Container & { setText?: (s: string) => void };
   far!: Phaser.GameObjects.TileSprite; mid!: Phaser.GameObjects.TileSprite;
   data2!: { to: string; radio: boolean; line: string };
@@ -33,7 +33,7 @@ export class TravelScene extends Phaser.Scene {
   lineIdx = 0;
   lineTimer?: Phaser.Time.TimerEvent;
   canLeave = false;
-  prompt!: Phaser.GameObjects.BitmapText;
+  prompt!: UText;
   radioOn = false;
   fx = 0; mx = 0;
 

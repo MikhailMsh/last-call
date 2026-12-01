@@ -1,35 +1,37 @@
 import Phaser from 'phaser';
 import { BootScene } from './game/scenes/BootScene';
 import { SCENES } from './game/scenes/registry';
+import { VW, VH, Z } from './game/view';
+import { State } from './game/state/GameState';
+import { Audio } from './game/audio/AudioSystem';
 
-export const VW = 384, VH = 216;
+export { VW, VH };
 
-// Integer scaling when the window is big enough for crisp 3x+ pixels; on
-// smaller windows fill the space instead, because readable text matters more
-// than perfectly even pixels at 1x-2x.
-function fitZoom() {
-  const fit = Math.min(window.innerWidth / VW, window.innerHeight / VH);
-  if (fit >= 3) return Math.floor(fit);
-  return Math.max(1, Math.floor(fit * 100) / 100);
-}
+// Every scene's main camera looks at the 384x216 world at zoom Z, so all
+// layout code keeps working in art pixels.
+const CM = Phaser.Cameras.Scene2D.CameraManager.prototype as any;
+const origAdd = CM.add;
+CM.add = function (...args: any[]) {
+  const cam = origAdd.apply(this, args);
+  if (this.cameras.length === 1) { cam.setZoom(Z); cam.centerOn(VW / 2, VH / 2); }
+  return cam;
+};
 
 const game = new Phaser.Game({
   type: Phaser.WEBGL,
   parent: 'game',
-  width: VW,
-  height: VH,
+  width: VW * Z,
+  height: VH * Z,
   backgroundColor: '#05060c',
   pixelArt: true,
-  roundPixels: true,
+  roundPixels: false,
   antialias: false,
-  scale: { mode: Phaser.Scale.NONE, zoom: fitZoom() },
+  scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   audio: { noAudio: true },
   disableContextMenu: true,
   scene: [BootScene, ...SCENES],
 });
 
-window.addEventListener('resize', () => game.scale.setZoom(fitZoom()));
-document.addEventListener('fullscreenchange', () => setTimeout(() => game.scale.setZoom(fitZoom()), 50));
 // F toggles fullscreen anywhere in the game.
 window.addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.repeat) toggleFullscreen(); });
 export function toggleFullscreen() {
@@ -40,7 +42,5 @@ export function toggleFullscreen() {
 }
 (window as any).__toggleFullscreen = toggleFullscreen;
 (window as any).__game = game;
-import { State } from './game/state/GameState';
 (window as any).__State = State;
-import { Audio as __A } from './game/audio/AudioSystem';
-(window as any).__Audio = __A;
+(window as any).__Audio = Audio;

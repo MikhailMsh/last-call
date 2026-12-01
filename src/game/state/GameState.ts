@@ -1,3 +1,4 @@
+import { STORIES, type StoryId } from './Story';
 // Persistent game state. Everything the story can branch on lives here and
 // is serialised to localStorage by save slots.
 
@@ -12,6 +13,7 @@ export interface InterrogationProgress {
 
 export interface GameStateData {
   version: number;
+  story: StoryId;
   chapter: number;
   location: string;
   clock: string;           // in-game time shown in HUD, e.g. "03:24"
@@ -27,19 +29,20 @@ export interface GameStateData {
 }
 
 export type SlotId = 'auto' | '1' | '2' | '3';
-const PREFIX = 'lastcall.save.v1.';
 
-function fresh(): GameStateData {
+function fresh(story: StoryId = 'call'): GameStateData {
+  const conv = story === 'conv';
   return {
     version: 1,
+    story,
     chapter: 1,
-    location: 'office',
-    clock: '03:12',
+    location: conv ? 'b_open' : 'office',
+    clock: conv ? '23:40' : '03:12',
     flags: {},
     evidence: [],
     newEvidence: [],
     deductions: [],
-    rel: { brice: 0, frank: 0, evelyn: 0, cole: 0, ida: 0 },
+    rel: conv ? { dina: 0, lev: 0, margo: 0, taras: 0, belsky: 0 } : { brice: 0, frank: 0, evelyn: 0, cole: 0, ida: 0 },
     interrogations: {},
     objective: '',
     playMs: 0,
@@ -50,10 +53,14 @@ type Listener = (key: string) => void;
 
 class GameStateStore {
   s: GameStateData = fresh();
+  /** The story whose menu/saves are active (also set while browsing a story menu). */
+  story: StoryId = 'call';
+  get prefix() { return STORIES[this.story].savePrefix; }
+  setStory(id: StoryId) { this.story = id; if (this.s.story !== id) this.s = fresh(id); }
   listeners: Listener[] = [];
   sessionStart = Date.now();
 
-  newGame() { this.s = fresh(); this.sessionStart = Date.now(); this.emit('reset'); }
+  newGame() { this.s = fresh(this.story); this.sessionStart = Date.now(); this.emit('reset'); }
 
   on(fn: Listener) { this.listeners.push(fn); return () => { this.listeners = this.listeners.filter((l) => l !== fn); }; }
   emit(key: string) { this.listeners.forEach((l) => l(key)); }
@@ -96,7 +103,8 @@ class GameStateStore {
       this.s.playMs += Date.now() - this.sessionStart;
       this.sessionStart = Date.now();
       this.s.savedAt = Date.now();
-      localStorage.setItem(PREFIX + slot, JSON.stringify(this.s));
+      if (this.s.story !== this.story) return false;
+      localStorage.setItem(this.prefix + slot, JSON.stringify(this.s));
       this.emit('saved');
       return true;
     } catch { return false; }
@@ -104,17 +112,19 @@ class GameStateStore {
 
   peek(slot: SlotId): GameStateData | null {
     try {
-      const raw = localStorage.getItem(PREFIX + slot);
+      const raw = localStorage.getItem(this.prefix + slot);
       if (!raw) return null;
       const d = JSON.parse(raw) as GameStateData;
-      return d.version === 1 ? d : null;
+      if (d.version !== 1) return null;
+      d.story = d.story ?? 'call';
+      return d.story === this.story ? d : null;
     } catch { return null; }
   }
 
   load(slot: SlotId): boolean {
     const d = this.peek(slot);
     if (!d) return false;
-    this.s = { ...fresh(), ...d };
+    this.s = { ...fresh(this.story), ...d };
     this.sessionStart = Date.now();
     this.emit('loaded');
     return true;
@@ -129,7 +139,14 @@ class GameStateStore {
     return best;
   }
 
-  erase(slot: SlotId) { try { localStorage.removeItem(PREFIX + slot); } catch { /* */ } }
+  /** Replace the state with a chapter checkpoint (chapter select). */
+  restore(snapshot: GameStateData) {
+    this.s = { ...fresh(this.story), ...JSON.parse(JSON.stringify(snapshot)) };
+    this.sessionStart = Date.now();
+    this.emit('loaded');
+  }
+
+  erase(slot: SlotId) { try { localStorage.removeItem(this.prefix + slot); } catch { /* */ } }
 }
 
 export const State = new GameStateStore();

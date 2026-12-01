@@ -90,7 +90,7 @@ export class IntroScene extends Phaser.Scene {
   }
 
   ready = false;
-  font() { return Settings.data.textSize === 1 ? 'head' : 'body'; }
+  font() { return ['body', 'md', 'lg'][Settings.data.textSize] ?? 'md'; }
   done = false;
 
   typeLine() {
@@ -101,7 +101,7 @@ export class IntroScene extends Phaser.Scene {
     this.full = s.lines[this.line];
     const lines = wrap(this.full, 340, this.font());
     this.shown = 0; this.typing = true;
-    const y = SHOTS[this.shot].bg === 'black' ? 96 + this.line * 14 : 200 - lines.length * (this.font() === 'head' ? 13 : 11);
+    const y = SHOTS[this.shot].bg === 'black' ? 96 + this.line * 14 : 200 - lines.length * (this.font() === 'lg' ? 14 : this.font() === 'md' ? 12 : 11);
     if (SHOTS[this.shot].bg !== 'black') this.layer.list.filter((o: any) => o._sub).forEach((o) => o.destroy());
     const t = shadowTxt(this, 0, y, '', C.beige3, this.font()) as any;
     t._sub = true; t.setDepth(50);

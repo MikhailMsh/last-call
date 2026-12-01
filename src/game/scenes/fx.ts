@@ -91,5 +91,38 @@ export function setupFx(scene: Phaser.Scene, id: string) {
       scene.add.sprite(339, 129, 'led_red', 0).setOrigin(0, 0).setDepth(9).play(anim('led_red_a', 'led_red', [0, 1], 2));
       break;
     }
+    case 'b_open': {
+      new Rain(scene, 40, { area: new Phaser.Geom.Rectangle(12, 24, 280, 64), floor: [86, 88], depth: 1, alpha: 0.35, speed: 0.5, splashes: false });
+      const pos = scene.registry.get('b_open_crt_pos') as [number, number] | undefined;
+      if (pos) scene.add.sprite(pos[0], pos[1], 'b_open_crt', 0).setOrigin(0, 0).setDepth(2).play(anim('b_open_crt_a', 'b_open_crt', [0, 0, 1, 0, 2], 3));
+      break;
+    }
+    case 'b_meet':
+      new Rain(scene, 18, { area: new Phaser.Geom.Rectangle(292, 22, 84, 80), floor: [100, 102], depth: 1, alpha: 0.35, speed: 0.5, splashes: false });
+      break;
+    case 'b_flat':
+      new Rain(scene, 18, { area: new Phaser.Geom.Rectangle(40, 24, 84, 70), floor: [92, 94], depth: 1, alpha: 0.4, speed: 0.5, splashes: false });
+      break;
+    case 'b_dev':
+      new Rain(scene, 22, { area: new Phaser.Geom.Rectangle(196, 20, 70, 60), floor: [78, 80], depth: 1, alpha: 0.35, speed: 0.5, splashes: false });
+      // fall through to server LEDs
+    case 'b_analytics': {
+      const xs = id === 'b_dev' ? [18, 42] : [318, 344];
+      for (let k = 0; k < 10; k++) {
+        const led = scene.add.rectangle(xs[k % 2] + 2, 52 + Math.floor(k / 2) * 14 + (id === 'b_dev' ? -20 : 0), 2, 1, tint(k % 3 ? C.teal4 : C.amber3)).setOrigin(0, 0).setDepth(2);
+        flicker(led, 1, 0.1, 0.25, 140 + k * 13);
+      }
+      break;
+    }
+    case 'b_branch': {
+      const veil = scene.add.rectangle(30, 26, 48, 12, tint(C.ink)).setOrigin(0, 0).setDepth(2).setAlpha(0);
+      scene.time.addEvent({ delay: 5000, loop: true, callback: () => { Audio.sfx('beep'); veil.setAlpha(1); scene.time.delayedCall(250, () => veil.setAlpha(0)); } });
+      break;
+    }
+    case 'b_lab': case 'b_corridor': {
+      const veil = scene.add.rectangle(0, 0, 384, 216, tint(C.ink)).setOrigin(0, 0).setDepth(3).setAlpha(0);
+      scene.time.addEvent({ delay: 140, loop: true, callback: () => veil.setAlpha(Math.random() < 0.02 ? 0.18 : 0) });
+      break;
+    }
   }
 }

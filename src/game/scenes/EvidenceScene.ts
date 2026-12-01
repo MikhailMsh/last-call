@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { EVIDENCE } from '../../content/evidence';
 import { CHARACTERS } from '../../content/characters';
+import { storyCharacters, storyEvidenceTotal } from '../../content/registry';
 import { State, check } from '../state/GameState';
 import { Audio } from '../audio/AudioSystem';
 import { C, tint } from '../art/palette';
@@ -37,7 +38,7 @@ export class EvidenceScene extends Phaser.Scene {
 
   items() {
     if (this.tab === 'ev') return State.s.evidence;
-    return CHARACTERS.filter((c) => this.met(c.id)).map((c) => c.id);
+    return storyCharacters().filter((c) => (c.met !== undefined ? check(c.met) : this.met(c.id))).map((c) => c.id);
   }
 
   met(id: string) {
@@ -92,7 +93,7 @@ export class EvidenceScene extends Phaser.Scene {
       slot.on('pointerover', () => { if (this.sel !== i) { this.sel = i; Audio.sfx('tick'); this.draw(); } });
       slot.on('pointerdown', () => { this.sel = i; if (this.mode === 'present') this.pick(); else this.draw(); });
     }
-    P.add(txt(this, 16, 158, `Собрано: ${ids.length} / ${Object.keys(EVIDENCE).length}`, C.grey2));
+    P.add(txt(this, 16, 158, `Собрано: ${ids.length} / ${storyEvidenceTotal()}`, C.grey2));
     P.add(txt(this, 16, 170, `Выводы: ${State.s.deductions.length}`, C.grey2));
     if (State.s.objective) P.add(txt(this, 16, 182, wrap('Задача: ' + State.s.objective, 172)[0], C.amber1));
     const id = ids[this.sel];
