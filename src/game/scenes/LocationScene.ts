@@ -147,7 +147,39 @@ export class LocationScene extends Phaser.Scene {
     this.objText = txt(this, 4, 205, '', C.beige1);
     h.add([name, this.clockText, this.evBadge, objBg, this.objText]);
     this.hud = h;
+    // Fixed exit button bottom-right: the same place in every room (mouse or E)
+    this.exitBtn = this.add.container(0, 0).setDepth(31);
+    this.refreshExit();
     this.refreshHud();
+  }
+
+  exitBtn!: Phaser.GameObjects.Container;
+  exitIndex() {
+    const ex = this.spots.map((s, i) => ({ s, i })).filter(({ s, i }) => s.h.cursor === 'exit' && this.visibleSpot(i));
+    for (const id of ['exit', 'door', 'stairs', 'street']) { const f = ex.find(({ s }) => s.h.id === id); if (f) return f.i; }
+    return ex.length ? ex[ex.length - 1].i : -1;
+  }
+
+  refreshExit() {
+    if (!this.exitBtn?.active) return;
+    this.exitBtn.removeAll(true);
+    const i = this.exitIndex();
+    if (i < 0) return;
+    const label = txt(this, 0, 0, this.spots[i].h.name, C.beige3, 'bodyB');
+    const key = txt(this, 0, 0, 'E', C.grey2, 'sm');
+    const w = label.width + 34, x = 380 - w, y = 186;
+    const bg = this.add.rectangle(x, y, w, 15, tint(C.ink), 0.85).setOrigin(0, 0).setStrokeStyle(1, tint(C.teal3));
+    const g = this.add.graphics();
+    g.fillStyle(tint(C.teal3), 1); g.fillRect(x + 5, y + 3, 7, 10);
+    g.fillStyle(tint(C.ink), 1); g.fillRect(x + 6, y + 4, 5, 9);
+    g.fillStyle(tint(C.amber3), 1); g.fillTriangle(x + 13, y + 5, x + 13, y + 11, x + 17, y + 8); g.fillRect(x + 9, y + 7, 4, 2);
+    label.setPosition(x + 20, y + 3);
+    key.setPosition(x + w - 9, y + 4);
+    this.exitBtn.add([bg, g, label, key]);
+    bg.setInteractive({ cursor: 'pointer' });
+    bg.on('pointerover', () => { bg.setStrokeStyle(1, tint(C.amber2)); (label as any).setTint?.(tint(C.amber3)); Audio.sfx('tick'); });
+    bg.on('pointerout', () => { bg.setStrokeStyle(1, tint(C.teal3)); (label as any).setTint?.(tint(readable(C.beige3))); });
+    bg.on('pointerdown', () => { const j = this.exitIndex(); if (j >= 0) this.activate(j); });
   }
 
   refreshHud() {
@@ -159,7 +191,7 @@ export class LocationScene extends Phaser.Scene {
   }
 
   flashSaved() {
-    const t = txt(this, 330, 205, 'СОХРАНЕНО', C.teal4).setDepth(31);
+    const t = txt(this, 330, 205, 'СОХРАНЕНО', C.teal4).setDepth(32);
     this.tweens.add({ targets: t, alpha: 0, delay: 1200, duration: 500, onComplete: () => t.destroy() });
   }
 
@@ -182,6 +214,7 @@ export class LocationScene extends Phaser.Scene {
       if (idx >= 0) spr.setVisible(this.visibleSpot(idx));
     }
     this.events.emit('fx:refresh');
+    this.refreshExit();
   }
 
   hover(i: number, fromMouse = false) {
@@ -245,6 +278,7 @@ export class LocationScene extends Phaser.Scene {
       else if (order.length) this.hover(order[0]);
     } else if (e.code === 'KeyI') this.openOverlay('evidence', {});
     else if (e.code === 'KeyB') this.openOverlay('board', {});
+    else if (e.code === 'KeyE') { const j = this.exitIndex(); if (j >= 0) this.activate(j); }
     else if (e.code === 'Escape' || e.code === 'KeyP') this.openOverlay('pause', {});
   }
 

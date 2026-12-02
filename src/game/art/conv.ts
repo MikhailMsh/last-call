@@ -420,7 +420,7 @@ function genMenus(scene: Phaser.Scene) {
   m1.rect(0, 60, 138, 20, C.ink);
   reflect(m1, 60, 80, -1.2, 4);
   m1.rect(52, 18, 30, 46, C.teal0); m1.frame(52, 18, 30, 46, C.teal2); m1.rect(54, 22, 26, 38, C.teal);
-  m1.rect(54, 20, 26, 4, C.ink); drawTextMask(m1, 'ТЕЛ', 59, 19, C.neon2, 'body');
+  m1.rect(54, 20, 26, 4, C.ink); m1.rect(57, 21, 20, 2, C.neon2);
   m1.rect(64, 32, 8, 12, C.ink); m1.rect(66, 34, 4, 2, C.grey2);
   m1.light(67, 40, 30, 26, 1.6, 'teal');
   m1.rect(100, 8, 30, 12, C.ink); drawTextMask(m1, '03:17', 103, 9, C.red2, 'body');
@@ -435,7 +435,7 @@ function genMenus(scene: Phaser.Scene) {
   for (let y = 10; y < 76; y += 5) for (let x = 47; x < 92; x += 5) m2.rect(x, y, 3, 2, y === 35 ? C.amber3 : C.night);
   m2.rect(46, 34, 46, 4, C.amber2);
   m2.light(69, 36, 40, 10, 1.4, 'amber');
-  m2.rect(52, 0, 34, 7, C.burg2); drawTextMask(m2, 'БАНК', 58, 0, C.paper, 'body');
+  m2.rect(52, 0, 34, 7, C.burg2); m2.rect(56, 2, 26, 3, C.paper);
   // red line chart going down over the sky
   let py = 14;
   for (let x = 98; x < 134; x += 2) { const ny = x < 112 ? 14 : py + 3; m2.line(x, py, x + 2, ny, C.red2); py = ny; }

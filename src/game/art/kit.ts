@@ -94,7 +94,7 @@ export function rainStreaks(p: PixelCanvas, seed: number, density: number, color
 export function panel(p: PixelCanvas, x: number, y: number, w: number, h: number, accent: string = C.amber) {
   p.rect(x, y, w, h, C.ink);
   p.rect(x + 1, y + 1, w - 2, h - 2, C.night);
-  p.gradV(x + 2, y + 2, w - 4, h - 4, [C.navy, C.night]);
+  p.rect(x + 2, y + 2, w - 4, h - 4, C.night); // flat fill: the dithered gradient read as dirty pixels
   p.hline(x + 1, y + 1, w - 2, C.navy2);
   p.vline(x + 1, y + 1, h - 2, C.navy2);
   p.hline(x + 2, y + h - 2, w - 3, C.ink);

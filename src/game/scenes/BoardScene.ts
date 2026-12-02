@@ -4,7 +4,7 @@ import { storyDeductions, boardPeople, check } from '../../content/registry';
 import { State } from '../state/GameState';
 import { Audio } from '../audio/AudioSystem';
 import { C, tint } from '../art/palette';
-import { txt, panelImg } from '../ui/Ui';
+import { txt, panelImg, closeButton } from '../ui/Ui';
 import { wrap, measure } from '../art/fonts';
 import { runScript } from './DialogueScene';
 import { Settings } from '../state/Settings';
@@ -37,7 +37,8 @@ export class BoardScene extends Phaser.Scene {
     this.add.image(0, 0, 'cork').setOrigin(0, 0);
     this.add.rectangle(0, 0, 384, 14, tint(C.ink)).setOrigin(0, 0);
     txt(this, 4, 3, State.s.story === 'conv' ? 'ДОСКА РАССЛЕДОВАНИЯ — ДЕЛО О ПОТЕРЯННОЙ КОНВЕРСИИ' : 'ДОСКА РАССЛЕДОВАНИЯ — ДЕЛО Т. ВЭЙЛА', C.amber3);
-    txt(this, 296, 3, 'ESC назад', C.grey2);
+    txt(this, 310, 3, 'ESC назад', C.grey2);
+    closeButton(this, 368, 1);
     this.strings = this.add.graphics().setDepth(5);
     this.buildCards();
     // right column: deductions + suspects

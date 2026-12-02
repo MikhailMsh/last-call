@@ -18,7 +18,7 @@ export const CONV_LOCATIONS: Record<string, LocationDef> = {
   },
   b_meet: {
     id: 'b_meet', name: 'Переговорная «Эверест»', place: 'Банк «Кэпиталос», 14-й этаж', bg: 'b_meet',
-    music: 'tension', amb: ['rain_in', 'hum'], onEnter: 'meet_enter', fx: ['b_meet'],
+    music: 'tension', amb: ['rain_in', 'office', 'talk'], onEnter: 'meet_enter', fx: ['b_meet'],
     npcs: [
       { id: 'dina', tex: 'bust_dina', x: 26, y: 40 },
       { id: 'belsky', tex: 'bust_belsky', x: 246, y: 38, if: '!flag:c8' },
@@ -36,7 +36,7 @@ export const CONV_LOCATIONS: Record<string, LocationDef> = {
   },
   b_analytics: {
     id: 'b_analytics', name: 'Отдел аналитики', place: 'Банк «Кэпиталос», 14-й этаж', bg: 'b_analytics',
-    music: 'board', amb: ['hum', 'office'], onEnter: 'an_enter', fx: ['b_analytics'],
+    music: 'board', amb: ['office', 'talk'], onEnter: 'an_enter', fx: ['b_analytics'],
     npcs: [
       { id: 'lev', tex: 'bust_lev', x: 250, y: 36, if: '!flag:ch7' },
       { id: 'mitya', tex: 'bust_mitya', x: 12, y: 40, if: ['flag:ch3', '!flag:ch6'] },
@@ -54,9 +54,10 @@ export const CONV_LOCATIONS: Record<string, LocationDef> = {
   },
   b_lab: {
     id: 'b_lab', name: 'Исследовательская', place: 'Банк «Кэпиталос», 12-й этаж', bg: 'b_lab',
-    music: 'office', amb: ['hum'], onEnter: 'lab_enter', fx: ['b_lab'],
+    music: 'office', amb: ['office'], onEnter: 'lab_enter', fx: ['b_lab'],
     npcs: [
       { id: 'margo', tex: 'bust_margo', x: 236, y: 36 },
+      { id: 'mitya', tex: 'bust_mitya', x: 176, y: 40, if: ['!flag:branch_open'] },
     ],
     hotspots: [
       { id: 'mirror', name: 'Одностороннее стекло', x: 18, y: 20, w: 154, h: 88, cursor: 'look', script: 'lab_mirror' },
@@ -64,12 +65,13 @@ export const CONV_LOCATIONS: Record<string, LocationDef> = {
       { id: 'board', name: 'Расписание тестов', x: 320, y: 28, w: 56, h: 54, cursor: 'look', script: 'lab_board' },
       { id: 'laptop', name: 'Ноутбук', x: 68, y: 144, w: 18, h: 18, cursor: 'look', script: 'lab_laptop' },
       { id: 'margo', name: 'Марго Вэнс', x: 254, y: 52, w: 76, h: 100, cursor: 'talk', script: 'lab_margo' },
+      { id: 'mitya', name: 'Митя', x: 192, y: 56, w: 60, h: 94, cursor: 'talk', if: ['!flag:branch_open'], script: 'an_mitya' },
       { id: 'door', name: 'Выход', x: 0, y: 110, w: 18, h: 90, cursor: 'exit', script: 'lab_door' },
     ],
   },
   b_dev: {
     id: 'b_dev', name: 'Разработка', place: 'Банк «Кэпиталос», 9-й этаж', bg: 'b_dev',
-    music: 'tension', amb: ['hum', 'office'], onEnter: 'dev_enter', fx: ['b_dev'],
+    music: 'tension', amb: ['office', 'talk'], onEnter: 'dev_enter', fx: ['b_dev'],
     npcs: [
       { id: 'taras', tex: 'bust_taras', x: 262, y: 36 },
     ],
@@ -88,7 +90,7 @@ export const CONV_LOCATIONS: Record<string, LocationDef> = {
   },
   b_branch: {
     id: 'b_branch', name: 'Отделение на Ривер-стрит', place: 'Кэпитал Сити, Ривер-стрит, 40', bg: 'b_branch',
-    music: 'office', amb: ['traffic', 'hum'], onEnter: 'branch_enter', fx: ['b_branch'],
+    music: 'office', amb: ['traffic', 'talk'], onEnter: 'branch_enter', fx: ['b_branch'],
     npcs: [
       { id: 'kirill', tex: 'bust_kirill', x: 196, y: 76, if: '!flag:kirill_done' },
     ],
@@ -120,7 +122,7 @@ export const CONV_LOCATIONS: Record<string, LocationDef> = {
   },
   b_corridor: {
     id: 'b_corridor', name: 'Коридор, 14-й этаж', place: 'Банк «Кэпиталос»', bg: 'b_corridor',
-    music: 'tension', amb: ['hum'], onEnter: 'corr_enter', fx: ['b_corridor'],
+    music: 'tension', amb: ['talk'], onEnter: 'corr_enter', fx: ['b_corridor'],
     hotspots: [
       { id: 'door', name: 'Дверь аналитики', x: 36, y: 56, w: 42, h: 120, cursor: 'exit', script: 'corr_door' },
       { id: 'print', name: 'Распечатка в лотке', x: 88, y: 150, w: 26, h: 16, cursor: 'take', if: ['flag:taras_done', '!ev:b_tracking_diff'], script: 'corr_print' },

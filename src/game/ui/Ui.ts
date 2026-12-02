@@ -147,3 +147,26 @@ export class Menu {
 export function charDelay() {
   return [32, 20, 9, 0][Settings.data.textSpeed] ?? 20;
 }
+
+/**
+ * Small «×» button for overlays. Clicking it behaves exactly like pressing
+ * Escape in that scene, so every overlay closes the same way by mouse or key.
+ */
+export function closeButton(scene: Phaser.Scene, x: number, y: number) {
+  const c = scene.add.container(Math.round(x), Math.round(y)).setDepth(60);
+  const bg = scene.add.rectangle(0, 0, 13, 13, tint(C.ink), 1).setOrigin(0, 0).setStrokeStyle(1, tint(C.grey1));
+  const g = scene.add.graphics();
+  const draw = (col: string) => { g.clear(); g.lineStyle(1.5, tint(col), 1); g.lineBetween(3.5, 3.5, 9.5, 9.5); g.lineBetween(9.5, 3.5, 3.5, 9.5); };
+  draw(C.beige2);
+  c.add([bg, g]);
+  bg.setInteractive({ cursor: 'pointer' });
+  bg.on('pointerover', () => { draw(C.amber3); bg.setStrokeStyle(1, tint(C.amber2)); Audio.sfx('tick'); });
+  bg.on('pointerout', () => { draw(C.beige2); bg.setStrokeStyle(1, tint(C.grey1)); });
+  bg.on('pointerdown', () => {
+    const ev = new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', keyCode: 27 } as KeyboardEventInit);
+    const kb = scene.input.keyboard as any;
+    kb.emit('keydown-ESC', ev);
+    kb.emit('keydown', ev);
+  });
+  return c;
+}

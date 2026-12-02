@@ -1,6 +1,6 @@
 import { STORIES } from '../state/Story';
 import Phaser from 'phaser';
-import { Menu, txt, panelImg, type UText } from '../ui/Ui';
+import { Menu, txt, panelImg, type UText, closeButton } from '../ui/Ui';
 import { C, tint, readable } from '../art/palette';
 import { Audio } from '../audio/AudioSystem';
 import { Settings } from '../state/Settings';
@@ -16,6 +16,7 @@ export function overlayBase(scene: Phaser.Scene, w: number, h: number, title: st
   const t = txt(scene, 0, y + 7, title, C.amber3, 'head');
   t.setX(Math.round(192 - t.width / 2));
   scene.add.rectangle(x + 10, y + 19, w - 20, 1, tint(C.amber0)).setOrigin(0, 0);
+  closeButton(scene, x + w - 18, y + 4);
   return { x, y };
 }
 

@@ -36,10 +36,11 @@ function crtNoise(scene: Phaser.Scene, key: string, w: number, h: number, text?:
     const r = rng(100 + f);
     for (let y = 0; y < h; y += 2) p.hline(0, y, w, C.teal0);
     for (let y = 1; y < h; y += 2) p.hline(0, y, w, C.teal);
-    if (text) text.forEach((t, i) => drawTextMask(p, t, 2, 2 + i * 7, C.teal4, 'body'));
-    if (f % 2 === 0) p.rect(text ? 2 + (text[text.length - 1]?.length ?? 0) * 4 : 2, 2 + ((text?.length ?? 1) - 1) * 7, 3, 5, C.teal4);
-    for (let k = 0; k < 6; k++) p.px(r.int(0, w - 1), r.int(0, h - 1), C.teal3);
     p.hline(0, (f * 5) % h, w, C.teal2);
+    for (let k = 0; k < 3; k++) p.px(r.int(0, w - 1), r.int(0, h - 1), C.teal3);
+    // text goes on top of the scanlines so it stays readable
+    if (text) text.forEach((t, i) => { p.rect(1, 1 + i * 8, Math.min(w - 2, t.length * 5 + 2), 8, C.teal0); drawTextMask(p, t, 2, 2 + i * 8, C.teal4, 'body'); });
+    if (f % 2 === 0 && text) p.rect(2 + (text[text.length - 1]?.length ?? 0) * 5, 2 + (text.length - 1) * 8, 3, 6, C.teal4);
     return p;
   }));
 }
@@ -107,7 +108,7 @@ function genOffice(scene: Phaser.Scene) {
     if (f === 2) { q.clear(); rotaryPhone(q, 5, 2); }
     return q;
   }));
-  crtNoise(scene, 'office_crt', scr[2], scr[3], ['> ОТЧЁТ 96-1142', '> КРАЖА', '> _']);
+  crtNoise(scene, 'office_crt', scr[2], scr[3], ['ОТЧЁТ', 'КРАЖА', '>']);
 }
 
 // ---------------------------------------------------------------------------

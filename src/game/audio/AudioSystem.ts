@@ -6,7 +6,7 @@ import { Settings } from '../state/Settings';
 // jazz loops scheduled with a look-ahead clock and cross-faded on change.
 
 type TrackId = 'none' | 'title' | 'office' | 'tension' | 'radio' | 'morgue' | 'drive' | 'board' | 'ending';
-type AmbId = 'rain_loud' | 'rain' | 'rain_in' | 'hum' | 'car' | 'traffic' | 'studio' | 'cold' | 'office';
+type AmbId = 'rain_loud' | 'rain' | 'rain_in' | 'hum' | 'car' | 'traffic' | 'studio' | 'cold' | 'office' | 'talk';
 
 const mtof = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 
@@ -34,6 +34,9 @@ class AudioSystemImpl {
   jazzIdx = 0;
   jazzGain: GainNode | null = null;
   rainEl: HTMLAudioElement | null = null;
+  // story 2 office beds: computer hum + keyboard (loops), colleagues talking (now and then)
+  office: { hum: HTMLAudioElement; keys: HTMLAudioElement; talk: HTMLAudioElement; gHum: GainNode; gKeys: GainNode; gTalk: GainNode } | null = null;
+  talkTimer: number | null = null;
   rainGain: GainNode | null = null;
   rainLp: BiquadFilterNode | null = null;
 
@@ -302,6 +305,8 @@ class AudioSystemImpl {
     if (this.rec.failed) return;
     this.rec.failed = true; this.rec.ok = false;
     this.jazzEls.forEach((e) => e.pause()); this.rainEl?.pause();
+    if (this.office) { this.office.hum.pause(); this.office.keys.pause(); this.office.talk.pause(); }
+    if (this.talkTimer !== null) { window.clearTimeout(this.talkTimer); this.talkTimer = null; }
     // fall back to the synthesised score and rain
     const t = this.wantedTrack; this.currentTrack = 'none'; this.music(t);
     const a = this.wantedAmb; this.ambNodes.forEach((n) => n.stop()); this.ambNodes.clear(); this.ambience(a);
@@ -315,6 +320,41 @@ class AudioSystemImpl {
     g.gain.setTargetAtTime(lv[id], now, 0.8);
     const el = this.jazzEls[this.jazzIdx];
     if (el.paused) el.play().catch(() => {});
+  }
+
+  private officeLevel(ids: AmbId[]) {
+    const c = this.ctx!, now = c.currentTime;
+    const wantOffice = ids.includes('office'), wantTalk = ids.includes('talk');
+    if (!this.office && !wantOffice && !wantTalk) return;
+    if (!this.office) {
+      const mk = (src: string, loop: boolean, level: number) => {
+        const el = new Audio_(src); el.loop = loop; el.preload = 'auto'; el.crossOrigin = 'anonymous';
+        const g = c.createGain(); g.gain.value = 0.0001; g.connect(this.ambBus);
+        c.createMediaElementSource(el).connect(g);
+        void level; return { el, g };
+      };
+      const h = mk('audio/pc_hum.mp3', true, 0), k = mk('audio/keys.mp3', true, 0), t = mk('audio/office_talk.mp3', false, 0);
+      this.office = { hum: h.el, keys: k.el, talk: t.el, gHum: h.g, gKeys: k.g, gTalk: t.g };
+    }
+    const o = this.office;
+    o.gHum.gain.setTargetAtTime(wantOffice ? 0.55 : 0.0001, now, 1.0);
+    o.gKeys.gain.setTargetAtTime(wantOffice ? 0.22 : 0.0001, now, 1.0);
+    if (wantOffice) { if (o.hum.paused) o.hum.play().catch(() => {}); if (o.keys.paused) o.keys.play().catch(() => {}); }
+    else window.setTimeout(() => { if (o.gHum.gain.value < 0.01) { o.hum.pause(); o.keys.pause(); } }, 4000);
+    if (wantTalk && this.talkTimer === null) {
+      // a murmur of colleagues fades in for about a minute, then the room goes quiet again
+      const play = () => {
+        if (!this.ctx) return;
+        o.talk.currentTime = 0; o.talk.play().catch(() => {});
+        o.gTalk.gain.setTargetAtTime(0.3, this.ctx.currentTime, 2.0);
+        this.talkTimer = window.setTimeout(play, 150000 + Math.random() * 60000);
+      };
+      this.talkTimer = window.setTimeout(play, 8000 + Math.random() * 12000);
+    } else if (!wantTalk && this.talkTimer !== null) {
+      window.clearTimeout(this.talkTimer); this.talkTimer = null;
+      o.gTalk.gain.setTargetAtTime(0.0001, now, 1.0);
+      window.setTimeout(() => { if (this.talkTimer === null) o.talk.pause(); }, 4000);
+    }
   }
 
   private rainLevel(ids: AmbId[]) {
@@ -368,7 +408,7 @@ class AudioSystemImpl {
   ambience(ids: AmbId[]) {
     this.wantedAmb = ids;
     if (!this.ctx) return;
-    if (this.rec.ok) { this.rainLevel(ids); ids = ids.filter((i) => i !== 'rain' && i !== 'rain_in' && i !== 'rain_loud'); }
+    if (this.rec.ok) { this.rainLevel(ids); this.officeLevel(ids); ids = ids.filter((i) => i !== 'rain' && i !== 'rain_in' && i !== 'rain_loud' && i !== 'office' && i !== 'talk'); }
     else ids = ids.map((i) => (i === 'rain_loud' ? 'rain' : i));
     const c = this.ctx, now = c.currentTime;
     for (const [id, n] of this.ambNodes) {

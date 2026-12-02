@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { State } from '../state/GameState';
 import { Audio } from '../audio/AudioSystem';
 import { C, tint } from '../art/palette';
-import { txt, panelImg, UText } from '../ui/Ui';
+import { txt, panelImg, UText, closeButton } from '../ui/Ui';
 import { go, fadeIn } from '../systems/Flow';
 import { runScript } from './DialogueScene';
 import type { Action } from '../../content/types';
@@ -47,13 +47,11 @@ export class FunnelScene extends Phaser.Scene {
     Audio.sfx('modem');
     panelImg(this, 4, 4, 376, 208, C.teal3);
     txt(this, 12, 9, 'ВОРОНКА ОФОРМЛЕНИЯ КАРТЫ', C.amber3, 'mdB');
-    this.add.rectangle(206, 13, 8, 4, tint(C.grey1)).setOrigin(0, 0);
-    txt(this, 217, 10, '1.9, до релиза', C.grey2, 'sm');
-    this.add.rectangle(276, 13, 8, 4, tint(C.amber2)).setOrigin(0, 0);
-    txt(this, 287, 10, '2.0, сейчас', C.amber3, 'sm');
-    const close = txt(this, 326, 10, 'ESC — выход', C.grey2, 'sm');
-    close.setInteractive(new Phaser.Geom.Rectangle(-3, -2, close.width + 6, 12), Phaser.Geom.Rectangle.Contains);
-    close.on('pointerdown', () => this.tryLeave());
+    this.add.rectangle(190, 13, 8, 4, tint(C.grey1)).setOrigin(0, 0);
+    txt(this, 201, 10, '1.9, до релиза', C.grey2, 'sm');
+    this.add.rectangle(262, 13, 8, 4, tint(C.amber2)).setOrigin(0, 0);
+    txt(this, 273, 10, '2.0, сейчас', C.amber3, 'sm');
+    closeButton(this, 362, 7);
     let x = 12;
     SEGS.forEach((s, i) => {
       const t = txt(this, x, 24, s.label, C.beige1, 'bodyB');
@@ -144,7 +142,7 @@ export class FunnelScene extends Phaser.Scene {
     this.hl.setY(ROW_Y - 3 + this.row * ROW_H);
     const conv = (c: number[]) => ((c[5] / c[2]) * 100).toFixed(1).replace('.', ',');
     this.sum.setText(`${s.label}: из начавших оформление карту получили ${conv(b)}% → ${conv(a)}%`);
-    this.hint.setText(this.phase === 'mark' ? '↑↓ — выбор, Enter или клик — «здесь сломалось»'
+    this.hint.setText(this.phase === 'mark' ? 'Стрелки вверх-вниз — выбор, Enter или клик — «здесь сломалось»'
       : this.phase === 'segment' ? 'У всех ли сломалось одинаково? Сегменты: ← → или клик по вкладке'
         : 'Готово. ESC — вернуться. ← → — сегменты');
   }

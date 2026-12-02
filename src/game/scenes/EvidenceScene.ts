@@ -5,7 +5,7 @@ import { storyCharacters, storyEvidenceTotal } from '../../content/registry';
 import { State, check } from '../state/GameState';
 import { Audio } from '../audio/AudioSystem';
 import { C, tint } from '../art/palette';
-import { txt, panelImg } from '../ui/Ui';
+import { txt, panelImg, closeButton } from '../ui/Ui';
 import { wrap } from '../art/fonts';
 import { PORTRAIT_FRAMES } from '../art/portraits';
 
@@ -28,6 +28,7 @@ export class EvidenceScene extends Phaser.Scene {
     this.statement = data.statement ?? '';
     this.add.rectangle(0, 0, 384, 216, tint(C.ink), 0.82).setOrigin(0, 0);
     panelImg(this, 6, 6, 372, 204, this.mode === 'present' ? C.cyan : C.amber);
+    closeButton(this, 360, 9);
     this.page = this.add.container(0, 0);
     this.input.keyboard!.on('keydown', (e: KeyboardEvent) => this.onKey(e));
     Audio.sfx('paper');

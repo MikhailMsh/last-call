@@ -12,9 +12,9 @@ import { LOCATIONS } from '../../content/chapter1/locations';
 import { CONV_CHAPTER_START } from '../../content/conversion';
 
 // ------------------------------------------------------------ STORY SELECT
-const CARDS: { id: StoryId; art: string; title: string; desc: string }[] = [
-  { id: 'call', art: 'mini_call', title: 'ПОСЛЕДНИЙ ЗВОНОК', desc: 'Сан-Меридиан, 1996. В 03:17 детективу звонит человек, умерший три дня назад.' },
-  { id: 'conv', art: 'mini_conv', title: 'ДЕЛО О ПОТЕРЯННОЙ КОНВЕРСИИ', desc: 'Кэпитал Сити, 2011. Банк «Кэпиталос» запустил новое приложение, и клиенты бесследно исчезают из воронки.' },
+const CARDS: { id: StoryId; art: string; tag: string; title: string; desc: string }[] = [
+  { id: 'call', art: 'mini_call', tag: 'КЛАССИКА', title: 'ПОСЛЕДНИЙ ЗВОНОК', desc: 'Сан-Меридиан, 1996. В 03:17 детективу звонит человек, умерший три дня назад.' },
+  { id: 'conv', art: 'mini_conv', tag: 'ДЕТЕКТИВ', title: 'ДЕЛО О ПОТЕРЯННОЙ КОНВЕРСИИ', desc: 'Кэпитал Сити, 2011. Банк «Кэпиталос» запустил новое приложение, и клиенты бесследно исчезают из воронки.' },
 ];
 
 export class StorySelectScene extends Phaser.Scene {
@@ -40,6 +40,8 @@ export class StorySelectScene extends Phaser.Scene {
       const c = this.add.container(x, y).setDepth(5);
       c.add(panelImg(this, 0, 0, S, S + 16, C.amber));
       c.add(this.add.image(6, 6, cd.art).setOrigin(0, 0));
+      c.add(this.add.rectangle(9, 9, cd.tag.length * 6 + 8, 11, tint(C.ink)).setOrigin(0, 0).setAlpha(0.85));
+      c.add(txt(this, 13, 10, cd.tag, C.amber3, 'sm'));
       const tlines = wrap(cd.title, S - 14, 'bodyB');
       tlines.forEach((l, k) => c.add(txt(this, 8, 92 + k * 11, l, C.amber3, 'bodyB')));
       const dy = 92 + tlines.length * 11 + 3;
