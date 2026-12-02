@@ -8,7 +8,17 @@ export class CrtScene extends Phaser.Scene {
   cur!: Phaser.GameObjects.Image;
   constructor() { super({ key: 'crt' }); }
   create() {
-    this.img = this.add.image(0, 0, 'crt_overlay').setOrigin(0, 0).setAlpha(0.7);
+    // smooth vignette (the old ordered-dither one read as ripple over UI in corners)
+    if (!this.textures.exists('vignette_smooth')) {
+      const ct = this.textures.createCanvas('vignette_smooth', 384, 216)!;
+      const g = ct.getContext();
+      const grd = g.createRadialGradient(192, 108, 150, 192, 108, 250);
+      grd.addColorStop(0, 'rgba(5,6,12,0)');
+      grd.addColorStop(1, 'rgba(5,6,12,0.55)');
+      g.fillStyle = grd; g.fillRect(0, 0, 384, 216);
+      ct.refresh();
+    }
+    this.img = this.add.image(0, 0, 'vignette_smooth').setOrigin(0, 0);
     this.img.setVisible(Settings.data.crt);
     Settings.onChange((d) => this.img?.setVisible(d.crt));
     this.cur = this.add.image(0, 0, 'cursor', 0).setOrigin(0, 0);

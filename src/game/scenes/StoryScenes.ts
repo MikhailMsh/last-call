@@ -14,7 +14,7 @@ import { CONV_CHAPTER_START } from '../../content/conversion';
 // ------------------------------------------------------------ STORY SELECT
 const CARDS: { id: StoryId; art: string; tag: string; title: string; desc: string }[] = [
   { id: 'call', art: 'mini_call', tag: 'КЛАССИКА', title: 'ПОСЛЕДНИЙ ЗВОНОК', desc: 'Сан-Меридиан, 1996. В 03:17 детективу звонит человек, умерший три дня назад.' },
-  { id: 'conv', art: 'mini_conv', tag: 'ДЕТЕКТИВ', title: 'ДЕЛО О ПОТЕРЯННОЙ КОНВЕРСИИ', desc: 'Кэпитал Сити, 2011. Банк «Кэпиталос» запустил новое приложение, и клиенты бесследно исчезают из воронки.' },
+  { id: 'conv', art: 'mini_conv', tag: 'IT-ДЕТЕКТИВ', title: 'ДЕЛО О ПОТЕРЯННОЙ КОНВЕРСИИ', desc: 'Кэпитал Сити, 2011. Банк «Кэпиталос» запустил новое приложение, и клиенты бесследно исчезают из воронки.' },
 ];
 
 export class StorySelectScene extends Phaser.Scene {
@@ -32,7 +32,7 @@ export class StorySelectScene extends Phaser.Scene {
     const h = txt(this, 0, 12, 'ВЫБЕРИТЕ ИСТОРИЮ', C.amber3, 'head');
     h.setX(Math.round(192 - h.width / 2));
     Audio.music('title');
-    Audio.ambience(['rain_loud']);
+    Audio.ambience(['rain_in']);
 
     const S = 150;
     CARDS.forEach((cd, i) => {
@@ -40,8 +40,8 @@ export class StorySelectScene extends Phaser.Scene {
       const c = this.add.container(x, y).setDepth(5);
       c.add(panelImg(this, 0, 0, S, S + 16, C.amber));
       c.add(this.add.image(6, 6, cd.art).setOrigin(0, 0));
-      c.add(this.add.rectangle(9, 9, cd.tag.length * 6 + 8, 11, tint(C.ink)).setOrigin(0, 0).setAlpha(0.85));
-      c.add(txt(this, 13, 10, cd.tag, C.amber3, 'sm'));
+      c.add(this.add.rectangle(9, 72, cd.tag.length * 6 + 8, 11, tint(C.ink)).setOrigin(0, 0).setAlpha(0.85));
+      c.add(txt(this, 13, 73, cd.tag, C.amber3, 'sm'));
       const tlines = wrap(cd.title, S - 14, 'bodyB');
       tlines.forEach((l, k) => c.add(txt(this, 8, 92 + k * 11, l, C.amber3, 'bodyB')));
       const dy = 92 + tlines.length * 11 + 3;
@@ -49,7 +49,7 @@ export class StorySelectScene extends Phaser.Scene {
       const st = STORIES[cd.id];
       const pr = Progress.read(cd.id);
       const has = this.hasSave(cd.id);
-      c.add(txt(this, 8, S + 3, `Глав: ${st.chapters.length}   ${has ? 'есть сохранение' : 'новая'}${pr.finished?.length ? '   пройдена' : ''}`, has ? C.teal4 : C.grey2, 'sm'));
+      c.add(txt(this, 8, S + 3, `Всего глав: ${st.chapters.length}  ·  ${pr.finished?.length ? 'пройдена' : has ? 'есть сохранение' : 'не начата'}`, has ? C.teal4 : C.grey2, 'sm'));
       const frame = this.add.graphics().setDepth(6);
       const zone = this.add.zone(x, y, S, S + 16).setOrigin(0, 0).setInteractive();
       zone.on('pointerover', () => this.select(i));
@@ -192,7 +192,7 @@ export class ConvTitleScene extends Phaser.Scene {
     s.setX(Math.round(192 - s.width / 2));
     this.add.image(118, 118, 'conv_menu_box').setOrigin(0, 0).setDepth(19);
     Audio.music('title');
-    Audio.ambience(['rain_loud', 'traffic']);
+    Audio.ambience(['rain_in']);
     this.menu = storyMenu(this, 'conv', 140, 128, () => {
       State.setStory('conv');
       State.newGame();

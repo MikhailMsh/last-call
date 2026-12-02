@@ -93,7 +93,7 @@ export class PixelCanvas {
       const f = t - k;
       for (let i = 0; i < w; i++) {
         const X = x + i, Y = y + j;
-        this.setRaw(X, Y, bayer(X, Y) < f ? vs[k + 1] : vs[k]);
+        this.setRaw(X, Y, f >= 0.5 ? vs[k + 1] : vs[k]);
       }
     }
   }
@@ -107,7 +107,7 @@ export class PixelCanvas {
       const f = t - k;
       for (let j = 0; j < h; j++) {
         const X = x + i, Y = y + j;
-        this.setRaw(X, Y, bayer(X, Y) < f ? vs[k + 1] : vs[k]);
+        this.setRaw(X, Y, f >= 0.5 ? vs[k + 1] : vs[k]);
       }
     }
   }
@@ -178,7 +178,7 @@ export class PixelCanvas {
     const frac = Math.abs(amount) - whole;
     // banded dither: solid steps with a narrow dithered transition, like hand-placed clusters
     const t = frac < 0.38 ? 0 : frac > 0.62 ? 1 : (frac - 0.38) / 0.24;
-    let steps = whole + (bayer(x, y) < t ? 1 : 0);
+    let steps = whole + (t >= 0.5 ? 1 : 0); // hard bands: no checker noise
     if (steps === 0) return;
     if (amount < 0) steps = -steps;
     const ramp = target ?? info[0];
@@ -197,7 +197,7 @@ export class PixelCanvas {
     const t = (Math.abs(a) - 0.9) / 0.6;
     if (t <= 0) return null;
     if (t >= 1) return target;
-    return bayer(x, y) < t ? target : null;
+    return t >= 0.5 ? target : null;
   }
 
   /** Elliptical pool of light (or shadow if strength<0). */

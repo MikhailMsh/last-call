@@ -48,9 +48,13 @@ export const Progress = {
   read(story: StoryId): ProgressData {
     try {
       const raw = localStorage.getItem(STORIES[story].progressKey);
-      if (raw) return { unlocked: [], checkpoints: {}, ...JSON.parse(raw) };
+      if (raw) {
+        const d: ProgressData = { unlocked: [], checkpoints: {}, ...JSON.parse(raw) };
+        if (!d.unlocked.includes(1)) d.unlocked.unshift(1);
+        return d;
+      }
     } catch { /* storage unavailable */ }
-    return { unlocked: [], checkpoints: {} };
+    return { unlocked: [1], checkpoints: {} };
   },
   write(story: StoryId, d: ProgressData) {
     try { localStorage.setItem(STORIES[story].progressKey, JSON.stringify(d)); } catch { /* ignore */ }

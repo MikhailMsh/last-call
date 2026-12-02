@@ -79,7 +79,7 @@ export class Menu {
     items.forEach((it, i) => {
       const t = txt(scene, x, y + i * this.gap, it.label, it.enabled === false ? C.grey1 : C.beige2, opts.font ?? 'body');
       if (opts.center) t.setX(Math.round(x - t.width / 2));
-      t.setInteractive(new Phaser.Geom.Rectangle(-10, -2, Math.max(t.width + 20, opts.width ?? 0), this.gap), Phaser.Geom.Rectangle.Contains);
+      t.setInteractive(new Phaser.Geom.Rectangle(-10, -2, Math.max(t.width + 20, opts.width ?? 0), Math.max(this.gap, 12)), Phaser.Geom.Rectangle.Contains);
       t.on('pointerover', () => { if (this.active && it.enabled !== false) this.select(i); });
       t.on('pointerdown', () => { if (this.active) { this.select(i, true); this.confirm(); } });
       this.rows.push(t);

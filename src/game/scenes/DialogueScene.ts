@@ -39,6 +39,7 @@ export class DialogueScene extends Phaser.Scene {
   staticFx!: Phaser.GameObjects.TileSprite;
   advance: (() => void) | null = null;
   typing = false;
+  gen = 0;
   skipTyping = false;
   font = 'body';
   pending: { kind: 'goto' | 'scene'; key: string; data?: any } | null = null;
@@ -57,6 +58,12 @@ export class DialogueScene extends Phaser.Scene {
     this.host = this.scene.get(req.host);
     this.pending = null;
     this.toastY = 18;
+    // a dialogue stopped mid-line (e.g. quit to menu) must not leak its waiting
+    // continuation into the next run
+    this.gen++;
+    this.advance = null; this.typing = false; this.skipTyping = false;
+    this.choiceObjs = []; this.lines = [];
+    this.events.once('shutdown', () => { this.advance = null; this.gen++; });
     this.box = this.add.container(0, 0).setVisible(false);
     const panel = panelImg(this, 4, BOX_Y, 376, BOX_H, C.amber);
     this.portraitFrame = panelImg(this, 8, BOX_Y + 2, 60, BOX_H - 4, C.burg2);
@@ -84,7 +91,8 @@ export class DialogueScene extends Phaser.Scene {
     this.input.keyboard!.on('keydown', this.keyHandler);
 
     const actions = req.actions ?? SCRIPTS[req.script ?? ''] ?? [];
-    this.runTop(actions).then(() => this.finish());
+    const g = this.gen;
+    this.runTop(actions).then(() => { if (g === this.gen) this.finish(); }, () => { /* stale run */ });
   }
 
   update(_t: number, dt: number) {
@@ -102,9 +110,12 @@ export class DialogueScene extends Phaser.Scene {
     const labels = new Map<string, number>();
     actions.forEach((a, i) => { if (a.t === 'label') labels.set(a.id, i); });
     let pc = 0;
+    const g = this.gen;
     while (pc < actions.length) {
+      if (g !== this.gen) throw new EndSignal();
       try {
         await this.exec(actions[pc]);
+        if (g !== this.gen) throw new EndSignal();
         pc++;
       } catch (e) {
         if (e instanceof JumpSignal) {

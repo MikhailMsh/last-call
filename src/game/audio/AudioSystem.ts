@@ -360,7 +360,7 @@ class AudioSystemImpl {
   private rainLevel(ids: AmbId[]) {
     const now = this.ctx!.currentTime;
     let level = 0.14, cut = 1400;                       // far away, behind walls
-    if (ids.includes('rain_loud')) { level = 1.0; cut = 20000; }   // title & intro
+    if (ids.includes('rain_loud')) { level = 0.6; cut = 20000; }   // title & intro
     else if (ids.includes('rain')) { level = 0.32; cut = 9000; }   // outdoors / car
     else if (ids.includes('rain_in')) { level = 0.2; cut = 2200; } // indoors by a window
     this.rainGain!.gain.setTargetAtTime(level, now, 1.2);

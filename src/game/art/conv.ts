@@ -435,7 +435,7 @@ function genMenus(scene: Phaser.Scene) {
   for (let y = 10; y < 76; y += 5) for (let x = 47; x < 92; x += 5) m2.rect(x, y, 3, 2, y === 35 ? C.amber3 : C.night);
   m2.rect(46, 34, 46, 4, C.amber2);
   m2.light(69, 36, 40, 10, 1.4, 'amber');
-  m2.rect(52, 0, 34, 7, C.burg2); m2.rect(56, 2, 26, 3, C.paper);
+  m2.rect(52, 0, 34, 7, C.burg2); drawTextMask(m2, 'БАНК', 58, 0, C.paper, 'body');
   // red line chart going down over the sky
   let py = 14;
   for (let x = 98; x < 134; x += 2) { const ny = x < 112 ? 14 : py + 3; m2.line(x, py, x + 2, ny, C.red2); py = ny; }

@@ -64,7 +64,7 @@ export class TitleScene extends Phaser.Scene {
     const clock = txt(this, 0, 104, '03:17', C.red2, 'head').setDepth(101).setAlpha(0);
     clock.setX(Math.round(192 - clock.width / 2));
 
-    Audio.ambience(['rain_loud', 'traffic']);
+    Audio.ambience(['rain', 'traffic']);
 
     const showPress = () => {
       this.phase = 'press';
