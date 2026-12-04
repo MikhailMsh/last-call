@@ -8,11 +8,11 @@ export class SplashScene extends Phaser.Scene {
   constructor() { super('splash'); }
   create() {
     this.cameras.main.setBackgroundColor('#000000');
-    const a = txt(this, 0, 86, 'ПОЛНОЧЬ СОФТ', C.amber2, 'head');
+    const a = txt(this, 0, 86, 'ПРОДУКТИСТА СОФТ', C.amber2, 'head');
     a.setX(Math.round(192 - a.width / 2));
     const b = txt(this, 0, 100, 'представляет', C.beige1);
     b.setX(Math.round(192 - b.width / 2));
-    const line = this.add.rectangle(192 - 40, 97, 80, 1, 0x5a3414).setOrigin(0, 0);
+    const line = this.add.rectangle(Math.round(192 - a.width / 2), 97, Math.round(a.width), 1, 0x5a3414).setOrigin(0, 0);
     const p = txt(this, 0, 150, 'Нажмите любую клавишу', C.grey2);
     p.setX(Math.round(192 - p.width / 2));
     const w = txt(this, 0, 196, 'Лучше играть в наушниках и в темноте.', C.grey1);

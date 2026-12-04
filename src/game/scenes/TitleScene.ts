@@ -57,7 +57,7 @@ export class TitleScene extends Phaser.Scene {
     year.setX(Math.round(192 - year.width / 2));
     this.press = txt(this, 0, 168, 'НАЖМИТЕ START', C.amber3, 'head').setDepth(40).setAlpha(0);
     this.press.setX(Math.round(192 - this.press.width / 2));
-    const copy = txt(this, 0, 205, '© 1996 ПОЛНОЧЬ СОФТ   ВСЕ ПРАВА ЗАЩИЩЕНЫ', C.grey1).setDepth(40).setAlpha(0);
+    const copy = txt(this, 0, 205, '© 1996 ПРОДУКТИСТА СОФТ   ВСЕ ПРАВА ЗАЩИЩЕНЫ', C.grey1).setDepth(40).setAlpha(0);
     copy.setX(Math.round(192 - copy.width / 2));
 
     const black = this.add.rectangle(0, 0, 384, 216, 0x000000, 1).setOrigin(0, 0).setDepth(100);
