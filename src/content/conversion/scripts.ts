@@ -645,6 +645,10 @@ export const CONV_SCRIPTS: Record<string, Action[]> = {
       flag('corr_intro'),
       think('Коридор четырнадцатого этажа. Ночью он длиннее, чем днём. Я проверял.', 'think'),
     ]),
+    when(['int:taras:done', '!ev:b_tracking_diff', '!flag:corr_print_hint'], [
+      flag('corr_print_hint'),
+      think('Из принтера у двери аналитики торчит свежая распечатка. Кто-то печатал на ночь глядя.', 'think'),
+    ]),
   ],
   corr_vending: [
     when('!flag:corr_snack', [

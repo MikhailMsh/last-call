@@ -125,7 +125,7 @@ export const CONV_LOCATIONS: Record<string, LocationDef> = {
     music: 'tension', amb: ['talk'], onEnter: 'corr_enter', fx: ['b_corridor'],
     hotspots: [
       { id: 'door', name: 'Дверь аналитики', x: 36, y: 56, w: 42, h: 120, cursor: 'exit', script: 'corr_door' },
-      { id: 'print', name: 'Распечатка в лотке', x: 88, y: 150, w: 26, h: 16, cursor: 'take', if: ['flag:taras_done', '!ev:b_tracking_diff'], script: 'corr_print' },
+      { id: 'print', name: 'Распечатка в принтере', x: 82, y: 104, w: 32, h: 26, sprite: 'prop_printout', cursor: 'take', if: ['int:taras:done', '!ev:b_tracking_diff'], script: 'corr_print' },
       { id: 'vending', name: 'Автомат со снеками', x: 262, y: 96, w: 38, h: 94, cursor: 'look', script: 'corr_vending' },
       { id: 'exit', name: 'Лифты', x: 320, y: 46, w: 50, h: 130, cursor: 'exit', script: 'corr_exit' },
     ],

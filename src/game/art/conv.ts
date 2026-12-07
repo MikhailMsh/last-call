@@ -394,12 +394,20 @@ function genCorridor(scene: Phaser.Scene) {
   // doors on the left, elevator right
   door(p, 40, 60, 34, 116, C.grey0, C.ink, C.grey1, C.teal, 'АНАЛИТ.');
   p.rect(118, 78, 20, 70, C.grey0); p.frame(118, 78, 20, 70, C.ink);
+  // printer on a cabinet by the analytics door (its tray holds a clue)
+  p.rect(82, 128, 30, 22, C.grey1); p.frame(82, 128, 30, 22, C.ink); p.rect(85, 136, 24, 1, C.ink);
+  p.rect(84, 117, 26, 11, C.grey2); p.frame(84, 117, 26, 11, C.ink); p.rect(87, 119, 20, 2, C.ink);
+  p.rect(104, 123, 3, 2, C.mint);
   vending(p, 262, 96);
   p.rect(320, 46, 50, 128, C.grey1); p.vline(345, 48, 124, C.ink); p.frame(320, 46, 50, 128, C.ink);
   p.rect(372, 96, 4, 8, C.amber2);
   p.rect(186, 46, 28, 9, C.teal); drawTextMask(p, 'ВЫХОД', 188, 47, C.mint, 'body');
   reflect(p, 150, 216, -0.8, 9);
   addTex(scene, 'b_corridor', p);
+  const sheet = new PixelCanvas(14, 9);
+  sheet.rect(0, 0, 14, 9, C.white); sheet.frame(0, 0, 14, 9, C.grey3);
+  for (let y = 2; y < 8; y += 2) sheet.rect(2, y, y === 6 ? 6 : 10, 1, C.grey1);
+  addTex(scene, 'prop_printout', sheet);
 }
 
 // ---------------------------------------------------- menus & miniatures
