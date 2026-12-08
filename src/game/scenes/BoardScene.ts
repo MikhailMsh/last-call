@@ -8,6 +8,7 @@ import { txt, panelImg, closeButton } from '../ui/Ui';
 import { wrap, measure } from '../art/fonts';
 import { runScript } from './DialogueScene';
 import { Settings } from '../state/Settings';
+import { openDeduction } from '../systems/Hints';
 import type { TrackId } from '../audio/AudioSystem';
 
 const CW = 42, CH = 32, COLS = 6;
@@ -167,6 +168,10 @@ export class BoardScene extends Phaser.Scene {
     const lines = wrap(body ?? 'Выберите улику, затем вторую, чтобы связать их.', 360).slice(0, 3);
     lines.forEach((l, i) => I.add(txt(this, 12, 177 + i * 10, l, color)));
     I.add(txt(this, 12, 203, 'ENTER выбрать / связать   ПРОБЕЛ снять выбор   ESC назад', C.grey1));
+    const hb = txt(this, 318, 203, 'H  ПОДСКАЗКА', C.amber3);
+    hb.setInteractive(new Phaser.Geom.Rectangle(-3, -2, hb.width + 6, 12), Phaser.Geom.Rectangle.Contains);
+    hb.on('pointerdown', () => this.hint());
+    I.add(hb);
   }
 
   onKey(e: KeyboardEvent) {
@@ -180,8 +185,32 @@ export class BoardScene extends Phaser.Scene {
     else if (e.code === 'ArrowDown' || e.code === 'KeyS') s = Math.min(n - 1, s + COLS);
     else if (e.code === 'ArrowUp' || e.code === 'KeyW') s = Math.max(0, s - COLS);
     else if (e.code === 'Enter') return this.choose();
+    else if (e.code === 'KeyH') return this.hint();
     else if (e.code === 'Space') { this.first = null; Audio.sfx('back'); this.highlight(); this.showInfo(); return; }
     if (s !== this.sel) { this.sel = s; Audio.sfx('tick'); this.highlight(); this.showInfo(); }
+  }
+
+  hintStep = 0;
+  hintFor = '';
+  hint() {
+    if (this.busy) return;
+    Audio.sfx('select');
+    const d = openDeduction();
+    if (!d) {
+      const all = storyDeductions().every((x) => State.s.deductions.includes(x.id));
+      this.showInfo(all ? 'Подсказка: все выводы на доске уже сделаны.' : 'Подсказка: для следующего вывода не хватает улик. Ищите их в комнатах — там тоже есть подсказка (H).', C.amber3);
+      return;
+    }
+    if (this.hintFor !== d.title) { this.hintFor = d.title; this.hintStep = 0; }
+    const ia = this.cards.findIndex((c) => c.id === d.a), ib = this.cards.findIndex((c) => c.id === d.b);
+    if (ia < 0 || ib < 0) return;
+    if (this.hintStep === 0) {
+      this.hintStep = 1; this.first = null; this.sel = ia; this.highlight();
+      this.showInfo(`Подсказка: присмотритесь к «${EVIDENCE[d.a].name}». С какой уликой она связана? Нажмите H ещё раз, чтобы увидеть пару.`, C.amber3);
+    } else {
+      this.first = d.a; this.sel = ib; this.highlight();
+      this.showInfo(`Подсказка: свяжите «${EVIDENCE[d.a].name}» и «${EVIDENCE[d.b].name}». Нажмите ENTER или кликните по второй улике.`, C.amber3);
+    }
   }
 
   choose() {

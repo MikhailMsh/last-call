@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { LOCATIONS } from '../../content/chapter1/locations';
 import type { Action, Hotspot, LocationDef } from '../../content/types';
 import { SCRIPTS } from '../../content/chapter1/scripts';
+import { givesNew, roomHint } from '../systems/Hints';
 import { State, check } from '../state/GameState';
 import { Audio } from '../audio/AudioSystem';
 import { C, tint, readable } from '../art/palette';
@@ -145,6 +146,7 @@ export class LocationScene extends Phaser.Scene {
     this.evBadge = txt(this, evB.x + evB.width + 2, 1, '', C.cyan);
     btn(312, 'ДОСКА', 'B', () => this.openOverlay('board', {}));
     btn(356, 'МЕНЮ', '', () => this.openOverlay('pause', {}));
+    btn(196, 'ПОДСКАЗКА', 'H', () => this.showHint());
     // objective ticker at the bottom-left
     const objBg = this.add.rectangle(0, 203, 384, 13, tint(C.ink), 0.7).setOrigin(0, 0);
     this.objText = txt(this, 4, 205, '', C.beige1);
@@ -194,7 +196,7 @@ export class LocationScene extends Phaser.Scene {
     const n = State.s.newEvidence.length;
     this.evBadge.setText(n ? '+' + n : '');
     this.objText.setText(State.s.objective ? 'ЗАДАЧА: ' + State.s.objective : '');
-    const left = this.spots.filter((sp, i) => this.visibleSpot(i) && givesNew(SCRIPTS[sp.h.script ?? ''] ?? [], 0)).length;
+    const left = this.spots.filter((sp, i) => this.visibleSpot(i) && givesNew(SCRIPTS[sp.h.script ?? ''] ?? [])).length;
     if (this.leftText) {
       this.leftText.setText(left ? `В этой комнате ещё есть улики: ${left}` : '');
       this.leftText.setVisible(!!left); this.leftBg.setVisible(!!left);
@@ -291,6 +293,7 @@ export class LocationScene extends Phaser.Scene {
       else if (order.length) this.hover(order[0]);
     } else if (e.code === 'KeyI') this.openOverlay('evidence', {});
     else if (e.code === 'KeyB') this.openOverlay('board', {});
+    else if (e.code === 'KeyH') this.showHint();
     else if (e.code === 'KeyE') { const j = this.exitIndex(); if (j >= 0) this.activate(j); }
     else if (e.code === 'Escape' || e.code === 'KeyP') this.openOverlay('pause', {});
   }
@@ -303,7 +306,19 @@ export class LocationScene extends Phaser.Scene {
     this.run(s.h.script);
   }
 
-  run(script: string) {
+  showHint() {
+    if (this.busy) return;
+    const here = this.spots.filter((sp, i) => this.visibleSpot(i) && givesNew(SCRIPTS[sp.h.script ?? ''] ?? []));
+    // outline the spots that still hold evidence
+    const g = this.add.graphics().setDepth(19);
+    g.lineStyle(1, tint(C.amber3), 1);
+    here.forEach((sp) => g.strokeRect(sp.h.x + 0.5, sp.h.y + 0.5, sp.h.w - 1, sp.h.h - 1));
+    this.tweens.add({ targets: g, alpha: 0.25, duration: 500, yoyo: true, repeat: 7, onComplete: () => g.destroy() });
+    const lines = roomHint(this.def, here.map((sp) => sp.h.name));
+    this.run(lines.map((text) => ({ t: 'say', who: 'hint', text }) as Action));
+  }
+
+  run(script: string | Action[]) {
     this.busy = true;
     this.brackets.clear();
     this.label.setVisible(false);
@@ -344,14 +359,3 @@ export class LocationScene extends Phaser.Scene {
   }
 }
 
-/** Would running this script right now hand over evidence the player doesn't have yet? */
-function givesNew(list: Action[], depth: number): boolean {
-  if (depth > 4) return false;
-  for (const a of list) {
-    if (a.t === 'give' && !State.has(a.ev)) return true;
-    if (a.t === 'if' && givesNew(check(a.cond) ? a.then : (a.else ?? []), depth + 1)) return true;
-    if (a.t === 'choice' && a.options.some((o) => givesNew(o.do, depth + 1))) return true;
-    if (a.t === 'run' && givesNew(SCRIPTS[a.id] ?? [], depth + 1)) return true;
-  }
-  return false;
-}

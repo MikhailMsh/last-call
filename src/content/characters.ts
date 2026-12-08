@@ -2,7 +2,7 @@ import type { CharacterDef } from './types';
 
 export const SPEAKER_NAMES: Record<string, string> = {
   reed: 'ДЖЕЙМС РИД', think: 'РИД', brice: 'КАПИТАН БРАЙС', frank: 'ФРЭНК МИЛЛЕР', evelyn: 'ЭВЕЛИН КРОСС',
-  cole: 'ВИНСЕНТ КОУЛ', ida: 'ИДА КОВАЛЬСКИ', voice: 'ГОЛОС', radio: 'РАДИО', narr: '', tape: 'ПЛЁНКА',
+  cole: 'ВИНСЕНТ КОУЛ', ida: 'ИДА КОВАЛЬСКИ', voice: 'ГОЛОС', radio: 'РАДИО', hint: 'ПОДСКАЗКА', narr: '', tape: 'ПЛЁНКА',
 };
 
 export const CHARACTERS: CharacterDef[] = [

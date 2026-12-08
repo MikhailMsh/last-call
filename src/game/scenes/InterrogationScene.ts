@@ -9,6 +9,7 @@ import { wrap } from '../art/fonts';
 import { runScript } from './DialogueScene';
 import { go, fadeIn } from '../systems/Flow';
 import { PORTRAIT_FRAMES } from '../art/portraits';
+import { whereToFind } from '../systems/Hints';
 import { EVIDENCE } from '../../content/evidence';
 import { Settings } from '../state/Settings';
 
@@ -97,7 +98,10 @@ export class InterrogationScene extends Phaser.Scene {
     });
     this.verbCaret = this.add.image(0, 0, 'ui_caret').setOrigin(0, 0);
     this.add.existing(this.verbCaret);
-    txt(this, 22, 196, 'СТРЕЛКИ выбор   ENTER действие   TAB показания / действия', C.grey2).setDepth(5);
+    this.guide = txt(this, 12, 196, '', C.amber2).setDepth(5);
+    const hb = txt(this, 300, 196, 'H  ПОДСКАЗКА', C.amber3).setDepth(5);
+    hb.setInteractive(new Phaser.Geom.Rectangle(-3, -2, hb.width + 6, 12), Phaser.Geom.Rectangle.Contains);
+    hb.on('pointerdown', () => { if (this.mode === 'menu') this.hint(); });
 
     this.input.keyboard!.on('keydown', (e: KeyboardEvent) => this.onKey(e));
     this.events.on('script:done', () => this.onScriptDone());
@@ -108,7 +112,14 @@ export class InterrogationScene extends Phaser.Scene {
     this.refresh();
     if (!this.prog.statements.length && !this.prog.pressed.includes('__intro')) {
       this.prog.pressed.push('__intro');
-      this.play(this.def.intro);
+      const tut: Action[] = State.flag('tut_int_' + State.s.story) ? [] : [
+        { t: 'flag', k: 'tut_int_' + State.s.story },
+        { t: 'say', who: 'hint', text: 'Это разговор с подозрением. Цель — найти, где собеседник говорит неправду.' },
+        { t: 'say', who: 'hint', text: 'Сначала задавайте вопросы. Ответы появятся справа как утверждения.' },
+        { t: 'say', who: 'hint', text: 'Потом выберите утверждение и покажите улику, которая ему противоречит. Ошибки отнимают терпение — красные квадраты вверху.' },
+        { t: 'say', who: 'hint', text: 'Внизу всегда написан текущий шаг. Застряли — нажмите «Подсказка» (H).' },
+      ];
+      this.play([...this.def.intro, ...tut]);
     } else this.setMode('menu');
   }
 
@@ -140,6 +151,16 @@ export class InterrogationScene extends Phaser.Scene {
     }
   }
   talkTimer?: Phaser.Time.TimerEvent;
+  guide!: UText;
+
+  /** Progressive disclosure: verbs appear only when they make sense. */
+  verbVisible(i: number): boolean {
+    const id = VERBS[i].id;
+    if (id === 'ask' || id === 'leave') return true;
+    if (id === 'accuse') return this.prog.exposed.length > 0;
+    return this.visibleStatements().length > 0;
+  }
+  visVerbs(): number[] { return VERBS.map((_, i) => i).filter((i) => this.verbVisible(i)); }
 
   visibleStatements(): Statement[] {
     return this.def.statements.filter((s) => this.prog.statements.includes(s.id));
@@ -171,6 +192,21 @@ export class InterrogationScene extends Phaser.Scene {
     this.stCaret.setVisible(!!cur && this.focusCol === 'statements');
     if (cur) this.stCaret.setPosition(138, 32 + this.selStatement * 13);
     this.patienceBlocks.forEach((b, i) => b.setFillStyle(tint(i < this.prog.patience ? C.red2 : C.burg0)));
+    const vis = this.visVerbs();
+    if (!vis.includes(this.selVerb)) this.selVerb = vis[0];
+    this.verbRows.forEach((r, i) => {
+      const k = vis.indexOf(i);
+      r.setVisible(k >= 0);
+      if (k >= 0) r.setPosition(22 + (k % 3) * 122, 160 + Math.floor(k / 3) * 16);
+    });
+    const lies = this.def.statements.filter((x) => x.lie).length;
+    const found = this.prog.exposed.length;
+    const conv = State.s.story === 'conv';
+    this.guide?.setText(
+      !list.length ? 'Шаг 1. Задайте вопрос — ответ появится справа.'
+      : !found ? 'Шаг 2. Выберите утверждение справа и покажите улику против него.'
+      : found < lies ? `Неправда найдена: ${found} из ${lies}. Проверьте остальные утверждения.`
+      : conv ? 'Шаг 3. Всё раскрыто — нажмите «Сделать вывод».' : 'Шаг 3. Ложь раскрыта — предъявите обвинение.');
     this.verbRows.forEach((r, i) => {
       const needsSt = ['press', 'doubt', 'present'].includes(VERBS[i].id);
       const enabled = !needsSt || !!cur;
@@ -203,12 +239,14 @@ export class InterrogationScene extends Phaser.Scene {
       this.refresh();
       return;
     }
-    const col = this.selVerb % 3, row = Math.floor(this.selVerb / 3);
-    if (e.code === 'ArrowRight' || e.code === 'KeyD') this.selectVerb(row * 3 + ((col + 1) % 3));
-    else if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.selectVerb(row * 3 + ((col + 2) % 3));
-    else if (e.code === 'ArrowDown' || e.code === 'ArrowUp' || e.code === 'KeyS' || e.code === 'KeyW') this.selectVerb(((row + 1) % 2) * 3 + col);
+    if (e.code === 'KeyH') { this.hint(); return; }
+    const vis = this.visVerbs(), k = Math.max(0, vis.indexOf(this.selVerb)), n = vis.length;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') this.selectVerb(vis[(k + 1) % n]);
+    else if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.selectVerb(vis[(k + n - 1) % n]);
+    else if (e.code === 'ArrowDown' || e.code === 'KeyS') this.selectVerb(vis[Math.min(n - 1, k + 3)]);
+    else if (e.code === 'ArrowUp' || e.code === 'KeyW') this.selectVerb(vis[Math.max(0, k - 3)]);
     else if (e.code === 'Enter' || e.code === 'Space') this.doVerb();
-    else if (e.code === 'Escape') { this.selectVerb(5); }
+    else if (e.code === 'Escape') { this.selectVerb(VERBS.findIndex((v) => v.id === 'leave')); }
   }
 
   // --------------------------------------------------------------- verbs
@@ -361,6 +399,33 @@ export class InterrogationScene extends Phaser.Scene {
       return;
     }
     this.play([show, ...this.def.wrongEvidence], () => { this.penalty(); this.checkEnd(); });
+  }
+
+  hint() {
+    if (this.mode !== 'menu') return;
+    const conv = State.s.story === 'conv';
+    const L = (id: string) => `«${(conv && CONV_LABELS[id]) || VERBS.find((v) => v.id === id)!.label}»`;
+    const ev = (id: string) => `«${EVIDENCE[id]?.name ?? id}»`;
+    const say = (text: string) => this.play([{ t: 'say', who: 'hint', text }]);
+    const list = this.visibleStatements();
+    for (let i = 0; i < list.length; i++) {
+      const s = list[i];
+      if (!s.lie || this.prog.exposed.includes(s.id)) continue;
+      this.selStatement = i; this.refresh();
+      if (s.doubtWorks) return say(`Утверждение «${s.note}» звучит неубедительно. Выберите его и нажмите ${L('doubt')}.`);
+      const have = (s.proof ?? []).filter((p) => State.has(p));
+      if (!have.length) {
+        const need = (s.proof ?? []).map((p) => { const w = whereToFind(p); return w ? `${ev(p)} (${w})` : ev(p); });
+        return say(`Утверждение «${s.note}» неверно, но опровергнуть его пока нечем. Нужна одна из улик: ${need.join(', ')}. Нажмите ${L('leave')}, найдите её и возвращайтесь: прогресс разговора сохранится.`);
+      }
+      if (s.pressReveals && !this.prog.pressed.includes(s.id)) return say(`Выберите утверждение «${s.note}» и сначала нажмите ${L('press')}.`);
+      return say(`Утверждение «${s.note}» противоречит улике ${ev(have[0])}. Выберите его и нажмите ${L('present')}.`);
+    }
+    const topics = this.def.topics.filter((t) => check(t.if) && !State.flag(`st_${this.def.id}_${t.do.find((a) => a.t === 'flag') ? (t.do.find((a) => a.t === 'flag') as any).k.split('_').pop() : t.id}`));
+    if (topics.length) return say(`Задайте вопросы: ${L('ask')}. Ответы появятся справа как утверждения, и среди них будет неправда.`);
+    const acc = this.def.accusations.filter((a) => check(a.if) && check(a.correct));
+    if (acc.length) return say(`Неправда раскрыта. Нажмите ${L('accuse')} и выберите: «${acc[0].text}».`);
+    return say(`Здесь больше нечего выяснять. Нажмите ${L('leave')}.`);
   }
 
   deny() { Audio.sfx('deny'); this.focusCol = 'statements'; this.refresh(); }
