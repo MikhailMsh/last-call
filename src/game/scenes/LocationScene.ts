@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { LOCATIONS } from '../../content/chapter1/locations';
-import type { Hotspot, LocationDef } from '../../content/types';
+import type { Action, Hotspot, LocationDef } from '../../content/types';
+import { SCRIPTS } from '../../content/chapter1/scripts';
 import { State, check } from '../state/GameState';
 import { Audio } from '../audio/AudioSystem';
 import { C, tint, readable } from '../art/palette';
@@ -31,6 +32,8 @@ export class LocationScene extends Phaser.Scene {
   hud!: Phaser.GameObjects.Container;
   clockText!: UText;
   objText!: UText;
+  leftText?: UText;
+  leftBg!: Phaser.GameObjects.Rectangle;
   evBadge!: UText;
   npcs: Record<string, Phaser.GameObjects.Sprite> = {};
   unsub: (() => void) | null = null;
@@ -145,7 +148,10 @@ export class LocationScene extends Phaser.Scene {
     // objective ticker at the bottom-left
     const objBg = this.add.rectangle(0, 203, 384, 13, tint(C.ink), 0.7).setOrigin(0, 0);
     this.objText = txt(this, 4, 205, '', C.beige1);
-    h.add([name, this.clockText, this.evBadge, objBg, this.objText]);
+    // "evidence still here" hint under the top bar
+    this.leftBg = this.add.rectangle(2, 15, 10, 11, tint(C.ink), 0.75).setOrigin(0, 0).setVisible(false);
+    this.leftText = txt(this, 6, 16, '', C.amber3, 'sm').setVisible(false);
+    h.add([name, this.clockText, this.evBadge, objBg, this.objText, this.leftBg, this.leftText]);
     this.hud = h;
     // Fixed exit button bottom-right: the same place in every room (mouse or E)
     this.exitBtn = this.add.container(0, 0).setDepth(31);
@@ -188,6 +194,12 @@ export class LocationScene extends Phaser.Scene {
     const n = State.s.newEvidence.length;
     this.evBadge.setText(n ? '+' + n : '');
     this.objText.setText(State.s.objective ? 'ЗАДАЧА: ' + State.s.objective : '');
+    const left = this.spots.filter((sp, i) => this.visibleSpot(i) && givesNew(SCRIPTS[sp.h.script ?? ''] ?? [], 0)).length;
+    if (this.leftText) {
+      this.leftText.setText(left ? `В этой комнате ещё есть улики: ${left}` : '');
+      this.leftText.setVisible(!!left); this.leftBg.setVisible(!!left);
+      this.leftBg.width = this.leftText.width + 8;
+    }
   }
 
   flashSaved() {
@@ -215,6 +227,7 @@ export class LocationScene extends Phaser.Scene {
     }
     this.events.emit('fx:refresh');
     this.refreshExit();
+    this.refreshHud();
   }
 
   hover(i: number, fromMouse = false) {
@@ -329,4 +342,16 @@ export class LocationScene extends Phaser.Scene {
     this.scene.launch(key, { ...data, from: 'location' });
     this.scene.bringToTop(key);
   }
+}
+
+/** Would running this script right now hand over evidence the player doesn't have yet? */
+function givesNew(list: Action[], depth: number): boolean {
+  if (depth > 4) return false;
+  for (const a of list) {
+    if (a.t === 'give' && !State.has(a.ev)) return true;
+    if (a.t === 'if' && givesNew(check(a.cond) ? a.then : (a.else ?? []), depth + 1)) return true;
+    if (a.t === 'choice' && a.options.some((o) => givesNew(o.do, depth + 1))) return true;
+    if (a.t === 'run' && givesNew(SCRIPTS[a.id] ?? [], depth + 1)) return true;
+  }
+  return false;
 }

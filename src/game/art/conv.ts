@@ -393,7 +393,11 @@ function genCorridor(scene: Phaser.Scene) {
   }
   // doors on the left, elevator right
   door(p, 40, 60, 34, 116, C.grey0, C.ink, C.grey1, C.teal, 'АНАЛИТ.');
-  p.rect(118, 78, 20, 70, C.grey0); p.frame(118, 78, 20, 70, C.ink);
+  // server room door: narrow steel door with a sign and a keypad
+  p.rect(118, 66, 24, 84, C.grey1); p.frame(118, 66, 24, 84, C.ink);
+  p.rect(121, 70, 18, 8, C.burg2); drawTextMask(p, 'IT', 126, 70, C.paper, 'body');
+  p.rect(136, 104, 3, 5, C.ink); p.rect(137, 105, 1, 1, C.red2);
+  p.rect(121, 110, 4, 2, C.grey3);
   // printer on a cabinet by the analytics door (its tray holds a clue)
   p.rect(82, 128, 30, 22, C.grey1); p.frame(82, 128, 30, 22, C.ink); p.rect(85, 136, 24, 1, C.ink);
   p.rect(84, 117, 26, 11, C.grey2); p.frame(84, 117, 26, 11, C.ink); p.rect(87, 119, 20, 2, C.ink);

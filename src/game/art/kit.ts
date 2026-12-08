@@ -66,15 +66,15 @@ export function skyline(p: PixelCanvas, baseY: number, tone: 'far' | 'mid' | 'ne
 
 /** Wet reflective street: mirrors a band of pixels above with ripple + darkening. */
 export function reflect(p: PixelCanvas, fromY: number, toY: number, strength = -1.4, seed = 3) {
-  const r = rng(seed);
+  void seed;
   const rows = toY - fromY;
   for (let j = 0; j < rows; j++) {
     const srcY = fromY - 1 - Math.floor(j * 1.4);
     if (srcY < 0) break;
-    const off = r.int(-1, 1) * (j % 3 === 0 ? 1 : 0);
+    // clean mirror: no random gaps or jitter (they read as broken pixels)
     for (let i = 0; i < p.w; i++) {
-      const v = p.get(i + off, srcY);
-      if (v && (j % 2 === 0 || r.chance(0.6))) p.setRaw(i, fromY + j, v);
+      const v = p.get(i, srcY);
+      if (v) p.setRaw(i, fromY + j, v);
     }
   }
   p.shade(0, fromY, p.w, rows, strength);
