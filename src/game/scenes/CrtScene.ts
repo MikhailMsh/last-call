@@ -26,8 +26,10 @@ export class CrtScene extends Phaser.Scene {
     this.game.canvas.style.cursor = 'none';
     this.input.setDefaultCursor('none');
     // the in-game cursor replaces the system one; hide it when the mouse leaves the game
-    this.input.on('gameout', () => { this.outside = true; });
-    this.input.on('gameover', () => { this.outside = false; });
+    const cv = this.game.canvas;
+    cv.addEventListener('mouseleave', () => { this.outside = true; });
+    cv.addEventListener('mouseenter', () => { this.outside = false; });
+    cv.addEventListener('mousemove', () => { this.outside = false; });
     this.game.registry.set('cursor', 'arrow');
     this.game.events.on('cursor', (k: string) => this.cur.setFrame(CURSOR_FRAME[k] ?? 0));
   }
@@ -35,9 +37,11 @@ export class CrtScene extends Phaser.Scene {
     const p = this.input.activePointer;
     const k = this.game.registry.get('cursor') ?? 'arrow';
     const off = k === 'look' || k === 'talk' || k === 'exit' ? 4 : k === 'take' ? 4 : 0;
-    this.cur.setPosition(Math.round(p.worldX) - off, Math.round(p.worldY) - (k === 'arrow' ? 0 : 5));
+    // own camera, not pointer.worldX: that one is left in whatever camera last hit-tested
+    const w = this.cameras.main.getWorldPoint(p.x, p.y);
+    this.cur.setPosition(Math.round(w.x) - off, Math.round(w.y) - (k === 'arrow' ? 0 : 5));
     this.cur.setFrame(CURSOR_FRAME[k] ?? 0);
-    this.cur.setVisible(!this.outside && (p.worldX > 0 || p.worldY > 0));
+    this.cur.setVisible(!this.outside);
     this.scene.bringToTop();
   }
 }
