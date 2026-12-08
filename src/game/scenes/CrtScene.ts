@@ -6,6 +6,7 @@ import { CURSOR_FRAME } from '../art/ui';
 export class CrtScene extends Phaser.Scene {
   img!: Phaser.GameObjects.Image;
   cur!: Phaser.GameObjects.Image;
+  outside = false;
   constructor() { super({ key: 'crt' }); }
   create() {
     // smooth vignette (the old ordered-dither one read as ripple over UI in corners)
@@ -23,6 +24,10 @@ export class CrtScene extends Phaser.Scene {
     Settings.onChange((d) => this.img?.setVisible(d.crt));
     this.cur = this.add.image(0, 0, 'cursor', 0).setOrigin(0, 0);
     this.game.canvas.style.cursor = 'none';
+    this.input.setDefaultCursor('none');
+    // the in-game cursor replaces the system one; hide it when the mouse leaves the game
+    this.input.on('gameout', () => { this.outside = true; });
+    this.input.on('gameover', () => { this.outside = false; });
     this.game.registry.set('cursor', 'arrow');
     this.game.events.on('cursor', (k: string) => this.cur.setFrame(CURSOR_FRAME[k] ?? 0));
   }
@@ -32,7 +37,7 @@ export class CrtScene extends Phaser.Scene {
     const off = k === 'look' || k === 'talk' || k === 'exit' ? 4 : k === 'take' ? 4 : 0;
     this.cur.setPosition(Math.round(p.worldX) - off, Math.round(p.worldY) - (k === 'arrow' ? 0 : 5));
     this.cur.setFrame(CURSOR_FRAME[k] ?? 0);
-    this.cur.setVisible(p.worldX > 0 || p.worldY > 0);
+    this.cur.setVisible(!this.outside && (p.worldX > 0 || p.worldY > 0));
     this.scene.bringToTop();
   }
 }
