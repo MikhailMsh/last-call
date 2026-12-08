@@ -17,10 +17,8 @@ type Mode = 'menu' | 'busy';
 
 const VERBS = [
   { id: 'ask', label: 'Задать вопрос', color: C.teal4 },
-  { id: 'press', label: 'Уточнить', color: C.amber2 },
-  { id: 'doubt', label: 'Усомниться', color: C.amber3 },
+  { id: 'doubt', label: 'Не верю', color: C.amber3 },
   { id: 'present', label: 'Предъявить улику', color: C.cyan },
-  { id: 'accuse', label: 'Обвинить', color: C.red2 },
   { id: 'leave', label: 'Закончить допрос', color: C.grey2 },
 ] as const;
 const CONV_LABELS: Record<string, string> = { present: 'Показать улику', accuse: 'Сделать вывод', leave: 'Закончить разговор' };
@@ -77,10 +75,6 @@ export class InterrogationScene extends Phaser.Scene {
     this.add.rectangle(0, 0, 384, 12, tint(C.ink)).setOrigin(0, 0);
     const conv = State.s.story === 'conv';
     txt(this, 4, 2, (conv ? 'РАЗГОВОР: ' : 'ДОПРОС: ') + this.def.name.toUpperCase(), C.amber3);
-    txt(this, 250, 2, 'ТЕРПЕНИЕ', C.grey2);
-    for (let i = 0; i < this.def.patience; i++) {
-      this.patienceBlocks.push(this.add.rectangle(296 + i * 9, 3, 7, 6, tint(C.red2)).setOrigin(0, 0));
-    }
     // statements panel
     panelImg(this, 128, 14, 252, 134, C.amber);
     txt(this, 136, 19, conv ? 'УТВЕРЖДЕНИЯ' : 'ПОКАЗАНИЯ', C.amber2);
@@ -114,10 +108,8 @@ export class InterrogationScene extends Phaser.Scene {
       this.prog.pressed.push('__intro');
       const tut: Action[] = State.flag('tut_int_' + State.s.story) ? [] : [
         { t: 'flag', k: 'tut_int_' + State.s.story },
-        { t: 'say', who: 'hint', text: 'Это разговор с подозрением. Цель — найти, где собеседник говорит неправду.' },
-        { t: 'say', who: 'hint', text: 'Сначала задавайте вопросы. Ответы появятся справа как утверждения.' },
-        { t: 'say', who: 'hint', text: 'Потом выберите утверждение и покажите улику, которая ему противоречит. Ошибки отнимают терпение — красные квадраты вверху.' },
-        { t: 'say', who: 'hint', text: 'Внизу всегда написан текущий шаг. Застряли — нажмите «Подсказка» (H).' },
+        { t: 'say', who: 'hint', text: 'Спрашивайте. Если ответ не сходится с уликой — выберите его и покажите улику.' },
+        { t: 'say', who: 'hint', text: 'Ошибаться не страшно. Застряли — «Подсказка» (H).' },
       ];
       this.play([...this.def.intro, ...tut]);
     } else this.setMode('menu');
@@ -157,7 +149,6 @@ export class InterrogationScene extends Phaser.Scene {
   verbVisible(i: number): boolean {
     const id = VERBS[i].id;
     if (id === 'ask' || id === 'leave') return true;
-    if (id === 'accuse') return this.prog.exposed.length > 0;
     return this.visibleStatements().length > 0;
   }
   visVerbs(): number[] { return VERBS.map((_, i) => i).filter((i) => this.verbVisible(i)); }
@@ -174,7 +165,8 @@ export class InterrogationScene extends Phaser.Scene {
       const y = 32 + i * 13;
       const exposed = this.prog.exposed.includes(s.id);
       const pressed = this.prog.pressed.includes(s.id);
-      const mark = exposed ? (State.s.story === 'conv' ? 'НЕВЕРНО' : 'ЛОЖЬ') : pressed ? 'УТОЧН.' : '';
+      void pressed;
+      const mark = exposed ? (State.s.story === 'conv' ? 'НЕВЕРНО' : 'ЛОЖЬ') : '';
       const t = txt(this, 146, y, s.note, exposed ? C.grey2 : i === this.selStatement && this.focusCol === 'statements' ? C.amber3 : C.beige2);
       t.setInteractive(new Phaser.Geom.Rectangle(-10, -2, 230, 12), Phaser.Geom.Rectangle.Contains);
       t.on('pointerdown', () => { if (this.mode === 'menu') { this.selStatement = i; this.focusCol = 'statements'; Audio.sfx('tick'); this.refresh(); } });
@@ -199,16 +191,17 @@ export class InterrogationScene extends Phaser.Scene {
       r.setVisible(k >= 0);
       if (k >= 0) r.setPosition(22 + (k % 3) * 122, 160 + Math.floor(k / 3) * 16);
     });
-    const lies = this.def.statements.filter((x) => x.lie).length;
+    const dw = this.def.doneWhen;
+    const lies = Array.isArray(dw) ? dw.filter((c) => c.startsWith('int:')).length : this.def.statements.filter((x) => x.lie).length;
     const found = this.prog.exposed.length;
     const conv = State.s.story === 'conv';
     this.guide?.setText(
       !list.length ? 'Шаг 1. Задайте вопрос — ответ появится справа.'
       : !found ? 'Шаг 2. Выберите утверждение справа и покажите улику против него.'
-      : found < lies ? `Неправда найдена: ${found} из ${lies}. Проверьте остальные утверждения.`
-      : conv ? 'Шаг 3. Всё раскрыто — нажмите «Сделать вывод».' : 'Шаг 3. Ложь раскрыта — предъявите обвинение.');
+      : `Неправда найдена: ${found} из ${lies}. Проверьте остальные утверждения.`);
+    void conv;
     this.verbRows.forEach((r, i) => {
-      const needsSt = ['press', 'doubt', 'present'].includes(VERBS[i].id);
+      const needsSt = ['doubt', 'present'].includes(VERBS[i].id);
       const enabled = !needsSt || !!cur;
       r.setTint(tint(readable(!enabled ? C.grey1 : i === this.selVerb && this.focusCol === 'verbs' ? C.amber3 : VERBS[i].color)));
     });
@@ -264,7 +257,8 @@ export class InterrogationScene extends Phaser.Scene {
       if (State.flag(`st_${this.def.id}_${s.id}`) && !this.prog.statements.includes(s.id) && check(s.after)) {
         this.prog.statements.push(s.id);
         this.selStatement = this.visibleStatements().findIndex((v) => v.id === s.id);
-        this.play([{ t: 'say', who: this.def.who, emo: s.emo, text: s.text }], cb ?? undefined);
+        const follow: Action[] = s.pressReveals ? (this.prog.pressed.push(s.id), s.press) : [];
+        this.play([{ t: 'say', who: this.def.who, emo: s.emo, text: s.text }, ...follow], cb ?? undefined);
         return;
       }
     }
@@ -275,7 +269,7 @@ export class InterrogationScene extends Phaser.Scene {
   checkEnd() {
     const p = this.prog;
     if (p.done) { this.leave(); return; }
-    if (p.patience <= 0) {
+    if (false && p.patience <= 0) {
       p.done = true; p.outcome = 'walked';
       Audio.sfx('wrong');
       this.play(this.def.outroWalked, () => this.leave());
@@ -283,7 +277,9 @@ export class InterrogationScene extends Phaser.Scene {
     }
     if (check(this.def.doneWhen)) {
       p.done = true; p.outcome = 'broke';
-      this.play(this.def.outroBroke, () => this.leave());
+      // conclusions are drawn automatically: no separate "accuse" step
+      const wins = this.def.accusations.filter((a) => check(a.if) && check(a.correct)).flatMap((a) => a.success);
+      this.play([...wins, ...this.def.outroBroke], () => this.leave());
       return;
     }
     this.setMode('menu');
@@ -295,6 +291,7 @@ export class InterrogationScene extends Phaser.Scene {
   }
 
   penalty(n = 1) {
+    void n; return; // forgiving: mistakes cost nothing but a reaction line
     this.prog.patience = Math.max(0, this.prog.patience - n);
     Audio.sfx('wrong');
     if (Settings.data.shake) this.cameras.main.shake(180, 0.006);
@@ -306,6 +303,7 @@ export class InterrogationScene extends Phaser.Scene {
   expose(s: Statement) {
     if (this.prog.exposed.includes(s.id)) return;
     this.prog.exposed.push(s.id);
+    this.mode = 'busy'; this.verbCaret.setVisible(false);
     Audio.sfx('contradiction');
     this.cameras.main.flash(200, 160, 40, 50);
     if (Settings.data.shake) this.cameras.main.shake(260, 0.01);
@@ -331,12 +329,6 @@ export class InterrogationScene extends Phaser.Scene {
         ] }]);
         return;
       }
-      case 'press': {
-        if (!s) return this.deny();
-        if (!this.prog.pressed.includes(s.id)) this.prog.pressed.push(s.id);
-        this.play(s.press);
-        return;
-      }
       case 'doubt': {
         if (!s) return this.deny();
         if (this.prog.exposed.includes(s.id)) { this.play([{ t: 'say', who: 'think', emo: 'smirk', text: 'Эту ложь я уже поймал.' }]); return; }
@@ -355,14 +347,6 @@ export class InterrogationScene extends Phaser.Scene {
         this.scene.pause();
         this.scene.launch('evidence', { mode: 'present', from: 'interrogation', statement: s.note });
         this.scene.bringToTop('evidence');
-        return;
-      }
-      case 'accuse': {
-        const acc = this.def.accusations.filter((a) => check(a.if));
-        this.play([{ t: 'choice', prompt: State.s.story === 'conv' ? 'Какой вывод?' : 'В чём обвинить?', options: [
-          ...acc.map((a) => ({ text: a.text, tag: 'accuse' as const, do: [{ t: 'flag' as const, k: `acc_pick_${this.def.id}`, v: a.id }] })),
-          { text: 'Передумать', tag: 'leave' as const, do: [{ t: 'flag' as const, k: `acc_pick_${this.def.id}`, v: '' }] },
-        ] }], () => this.resolveAccusation());
         return;
       }
       case 'leave': {
@@ -391,10 +375,6 @@ export class InterrogationScene extends Phaser.Scene {
     const show: Action = { t: 'say', who: (State.s.story === 'conv' ? 'mike' : 'reed'), emo: 'neutral', text: `Взгляните: ${evName.charAt(0).toLowerCase() + evName.slice(1)}.` };
     if (this.prog.exposed.includes(s.id)) { this.play([{ t: 'say', who: 'think', emo: 'smirk', text: 'Эту ложь я уже поймал.' }]); return; }
     if (s.lie && s.proof?.includes(id)) {
-      if (s.pressReveals && !this.prog.pressed.includes(s.id)) {
-        this.play([show, { t: 'say', who: this.def.who, emo: 'neutral', text: 'И что я должен на это сказать?' }, { t: 'say', who: 'think', emo: 'think', text: 'Рано. Улика правильная, но сначала нужно выяснить подробности. Уточню.' }]);
-        return;
-      }
       this.play([show], () => this.expose(s));
       return;
     }
@@ -412,19 +392,19 @@ export class InterrogationScene extends Phaser.Scene {
       const s = list[i];
       if (!s.lie || this.prog.exposed.includes(s.id)) continue;
       this.selStatement = i; this.refresh();
-      if (s.doubtWorks) return say(`Утверждение «${s.note}» звучит неубедительно. Выберите его и нажмите ${L('doubt')}.`);
+      if (s.doubtWorks) return say(`«${s.note}» — неправда, и улика тут не нужна. Выберите это утверждение и нажмите ${L('doubt')}.`);
       const have = (s.proof ?? []).filter((p) => State.has(p));
       if (!have.length) {
-        const need = (s.proof ?? []).map((p) => { const w = whereToFind(p); return w ? `${ev(p)} (${w})` : ev(p); });
-        return say(`Утверждение «${s.note}» неверно, но опровергнуть его пока нечем. Нужна одна из улик: ${need.join(', ')}. Нажмите ${L('leave')}, найдите её и возвращайтесь: прогресс разговора сохранится.`);
+        const src = (s.proof ?? []).map((p) => [p, whereToFind(p)] as const);
+        const best = src.find(([, w]) => w) ?? src[0];
+        return say(best?.[1]
+          ? `Не хватает улики ${ev(best[0])}. Она здесь: ${best[1]}. Нажмите ${L('leave')}, возьмите её и возвращайтесь — ответы сохранятся.`
+          : `Не хватает улики ${ev(best?.[0] ?? '')}. Нажмите ${L('leave')} и поищите её — ответы сохранятся.`);
       }
-      if (s.pressReveals && !this.prog.pressed.includes(s.id)) return say(`Выберите утверждение «${s.note}» и сначала нажмите ${L('press')}.`);
-      return say(`Утверждение «${s.note}» противоречит улике ${ev(have[0])}. Выберите его и нажмите ${L('present')}.`);
+      return say(`Выберите «${s.note}» и покажите улику ${ev(have[0])}.`);
     }
     const topics = this.def.topics.filter((t) => check(t.if) && !State.flag(`st_${this.def.id}_${t.do.find((a) => a.t === 'flag') ? (t.do.find((a) => a.t === 'flag') as any).k.split('_').pop() : t.id}`));
     if (topics.length) return say(`Задайте вопросы: ${L('ask')}. Ответы появятся справа как утверждения, и среди них будет неправда.`);
-    const acc = this.def.accusations.filter((a) => check(a.if) && check(a.correct));
-    if (acc.length) return say(`Неправда раскрыта. Нажмите ${L('accuse')} и выберите: «${acc[0].text}».`);
     return say(`Здесь больше нечего выяснять. Нажмите ${L('leave')}.`);
   }
 
